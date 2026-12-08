@@ -1,0 +1,27 @@
+[
+ {
+  "shape": "workbench",
+  "theme": "sticker",
+  "axes": "light/display-heavy/chromatic-magenta",
+  "hero": "stage",
+  "nav": "edge-aligned",
+  "footer": "wordmark-line",
+  "imagery": "none",
+  "photos": [],
+  "entry": "checker card",
+  "fingerprint": "sticker-workbench-checker",
+  "sections": [
+   "hero",
+   "results",
+   "github",
+   "how",
+   "showcase",
+   "footer"
+  ],
+  "signature": "the checker card and the report as die-cut stickers",
+  "waived": [],
+  "prompt": "liftoff checker site",
+  "date": "2026-12-08",
+  "mode": "build"
+ }
+]
