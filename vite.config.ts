@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { validateListing, type Listing } from './shared/listing.ts'
@@ -20,9 +21,15 @@ function sharePages(): Plugin {
       const index = bundle['index.html']
       if (!index || index.type !== 'asset') return
       const html = String(index.source)
-      for (const file of readdirSync('listings')) {
+      const dir = join(dirname(fileURLToPath(import.meta.url)), 'listings')
+      for (const file of readdirSync(dir)) {
         if (!file.endsWith('.json')) continue
-        const listing = JSON.parse(readFileSync(join('listings', file), 'utf8')) as Listing
+        let listing: Listing
+        try {
+          listing = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+        } catch {
+          continue // The site skips a broken file too; the build shouldn't stop for one.
+        }
         if (validateListing(listing).length) continue
         this.emitFile({ type: 'asset', fileName: `app/${listing.id}/index.html`, source: sharePage(html, listing) })
       }

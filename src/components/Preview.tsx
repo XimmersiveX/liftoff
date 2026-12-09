@@ -23,8 +23,13 @@ export function usePreview(listing: Listing): { src: string | null; failed: () =
   return { src, failed: () => setBroken(listing.preview ?? null) }
 }
 
-export function Preview({ listing, variant, eager = false }: Props) {
-  const { src, failed } = usePreview(listing)
+export function Preview(props: Props) {
+  return <PreviewView {...props} image={usePreview(props.listing)} />
+}
+
+/** The picture, when the page around it also needs to know whether it loaded (it owns `image`). */
+export function PreviewView({ listing, variant, eager = false, image }: Props & { image: ReturnType<typeof usePreview> }) {
+  const { src, failed } = image
   if (!src) {
     return (
       <div className={`preview preview--${variant} preview--type tone-${hashOf(listing.id) % TONES}`} aria-hidden="true">

@@ -60,7 +60,8 @@ export const LIMITS = { name: 60, tagline: 120, description: 600, review: 1200 }
 /** An ISO date-time to the second, as listing files store them. */
 export const nowIso = (d = new Date()) => d.toISOString().replace(/\.\d+Z$/, 'Z')
 
-const ID = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
+/** What a listing id looks like (it's also the last part of the listing's address). */
+export const ID = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
 const SHA = /^[0-9a-f]{40}$/
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 

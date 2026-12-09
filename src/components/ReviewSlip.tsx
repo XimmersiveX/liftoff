@@ -3,12 +3,10 @@
 // in a colour that follows the listing's status.
 
 import { listingStatus, type Listing } from '../../shared/listing.ts'
-import { commitUrl, compareUrl, reportUrl, verifyUrl } from '../config.ts'
+import { OUT as out, commitUrl, compareUrl, repoUrl, reportUrl, verifyUrl } from '../config.ts'
 import { formatDate, hostName, shortSha } from '../lib/format.ts'
 import { IconAlert, IconChanged, IconCheck, IconFlag } from './Icons.tsx'
 import { TornSheet } from './TornSheet.tsx'
-
-const out = { target: '_blank', rel: 'noopener' } as const
 
 export function ReviewSlip({ listing }: { listing: Listing }) {
   const status = listingStatus(listing)
@@ -68,7 +66,7 @@ export function ReviewSlip({ listing }: { listing: Listing }) {
             <div>
               <dt>Source</dt>
               <dd>
-                <a href={`https://github.com/${listing.repo}`} {...out}>
+                <a href={repoUrl(listing.repo)} {...out}>
                   <code>{listing.repo}</code>
                 </a>
               </dd>

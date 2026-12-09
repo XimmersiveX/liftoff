@@ -1,6 +1,6 @@
 // The parts every page shares: the floating nav pill and the closing note at the foot.
 
-import { SOURCE_URL } from '../config.ts'
+import { OUT, SOURCE_URL } from '../config.ts'
 import { HOME, type Route } from '../lib/router.ts'
 import { IconUp } from './Icons.tsx'
 import { Link } from './Link.tsx'
@@ -53,7 +53,7 @@ export function Footer() {
               <Link to={{ name: 'about' }}>About and rules</Link>
             </li>
             <li>
-              <a href={SOURCE_URL} target="_blank" rel="noopener">
+              <a href={SOURCE_URL} {...OUT}>
                 liftoff’s source
               </a>
             </li>

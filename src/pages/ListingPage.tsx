@@ -5,15 +5,18 @@ import { useEffect, useState } from 'react'
 import { listingStatus, type Listing } from '../../shared/listing.ts'
 import { IconLink, IconOut } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
-import { Preview, usePreview } from '../components/Preview.tsx'
+import { PreviewView, usePreview } from '../components/Preview.tsx'
 import { ReviewSlip } from '../components/ReviewSlip.tsx'
 import { VoteButton, VoteNote } from '../components/VoteButton.tsx'
 import { bylineLead, formatDate, siteLabel } from '../lib/format.ts'
 import { HOME } from '../lib/router.ts'
+import { OUT, profileUrl } from '../config.ts'
+import { listingTitle } from '../lib/sharePage.ts'
 
 export function ListingPage({ listing }: { listing: Listing }) {
   const down = listingStatus(listing) === 'down'
-  const { src } = usePreview(listing)
+  const image = usePreview(listing)
+  const { src } = image
 
   return (
     <article className={src ? 'listing' : 'listing listing--bare'}>
@@ -31,7 +34,7 @@ export function ListingPage({ listing }: { listing: Listing }) {
               <p className="lead">{listing.tagline}</p>
               <p className="listing__by">
                 {bylineLead(listing.category)}{' '}
-                <a className="link" href={`https://github.com/${listing.maker}`} target="_blank" rel="noopener">
+                <a className="link" href={profileUrl(listing.maker)} {...OUT}>
                   {listing.maker}
                 </a>
                 , listed <time dateTime={listing.listedAt}>{formatDate(listing.listedAt)}</time>
@@ -39,7 +42,7 @@ export function ListingPage({ listing }: { listing: Listing }) {
             </header>
 
             <div className="listing__act">
-              <a className="btn btn--primary btn--big" href={listing.url} target="_blank" rel="noopener">
+              <a className="btn btn--primary btn--big" href={listing.url} {...OUT}>
                 Open the app
                 <IconOut />
               </a>
@@ -64,7 +67,7 @@ export function ListingPage({ listing }: { listing: Listing }) {
           <div className="listing__show">
             {src && (
               <figure className="listing__media">
-                <Preview listing={listing} variant="page" eager />
+                <PreviewView listing={listing} variant="page" eager image={image} />
               </figure>
             )}
             <div className="listing__slip">
@@ -90,7 +93,7 @@ function ShareButton({ listing }: { listing: Listing }) {
     const url = window.location.origin + window.location.pathname
     try {
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ title: `${listing.name} on liftoff`, text: listing.tagline, url })
+        await navigator.share({ title: listingTitle(listing), text: listing.tagline, url })
         return
       }
       await navigator.clipboard.writeText(url)

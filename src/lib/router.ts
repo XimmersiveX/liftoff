@@ -7,7 +7,7 @@
 //   /about                what liftoff is and isn't
 
 import { useSyncExternalStore } from 'react'
-import { CATEGORIES, type Category } from '../../shared/listing.ts'
+import { CATEGORIES, ID, type Category } from '../../shared/listing.ts'
 
 export type Sort = 'popular' | 'new'
 export type CategoryFilter = Category | 'all'
@@ -21,7 +21,7 @@ export type Route =
 
 export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all' }
 
-const LISTING_PATH = /^\/app\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)$/
+const LISTING_PATH = new RegExp(`^/app/(${ID.source.slice(1, -1)})$`)
 
 /** Which page an address shows. A trailing slash is fine; anything unknown is not-found. */
 export function parseRoute(pathname: string, search = ''): Route {
@@ -42,11 +42,18 @@ export function parseRoute(pathname: string, search = ''): Route {
   return { name: 'not-found' }
 }
 
+// The dev server's `?fixtures` switch, kept from page to page. main.tsx sets it on the dev server
+// only, so the built site never carries anything.
+let devCarry = ''
+export const keepDevQuery = (search: string) => {
+  devCarry = search
+}
+
 /**
- * The address of a page. `carry` is the current query string: the dev-only `fixtures` switch in it
- * is kept from page to page, everything else is dropped.
+ * The address of a page. Of `carry` (a query string), only the dev-only `fixtures` switch is kept;
+ * everything else is dropped.
  */
-export function routeHref(route: Route, carry = ''): string {
+export function routeHref(route: Route, carry = devCarry): string {
   const q = new URLSearchParams()
   let path = '/'
   if (route.name === 'home') {
@@ -95,11 +102,9 @@ export function navigate(href: string): void {
   }
 }
 
-/** The current route, and a function that builds links which keep the dev fixtures switch. */
-export function useRoute(): { route: Route; href: (r: Route) => string } {
+/** The current route. */
+export function useRoute(): Route {
   const at = useSyncExternalStore(subscribe, snapshot)
   const cut = at.indexOf('?')
-  const pathname = cut < 0 ? at : at.slice(0, cut)
-  const search = cut < 0 ? '' : at.slice(cut)
-  return { route: parseRoute(pathname, search), href: (r) => routeHref(r, search) }
+  return cut < 0 ? parseRoute(at) : parseRoute(at.slice(0, cut), at.slice(cut))
 }

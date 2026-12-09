@@ -13,9 +13,14 @@ export const verifyUrl = (id: string) => `${issues}?template=verify.yml&listing=
 /** Opens the "report something suspicious" form for a listing. */
 export const reportUrl = (id: string) => `${issues}?template=report.yml&listing=${encodeURIComponent(id)}`
 
+/** Links that leave liftoff open in a new tab. */
+export const OUT = { target: '_blank', rel: 'noopener' } as const
+
+export const profileUrl = (login: string) => `https://github.com/${login}`
+export const repoUrl = (repo: string) => `https://github.com/${repo}`
 export const commitUrl = (repo: string, sha: string) => `https://github.com/${repo}/commit/${sha}`
 export const compareUrl = (repo: string, from: string, to: string) => `https://github.com/${repo}/compare/${from}...${to}`
 
-/** liftoff's own source, and the plain "new issue" page (asking for a listing to be removed goes there). */
+/** liftoff's own source, and the form a maker uses to take their listing down. */
 export const SOURCE_URL = `https://github.com/${LIFTOFF_REPO}`
-export const ISSUE_URL = `${issues}/choose`
+export const REMOVE_URL = `${issues}?template=remove.yml`

@@ -6,6 +6,7 @@ import './styles/app.css'
 import type { Listing } from '../shared/listing.ts'
 import { App } from './App.tsx'
 import { LISTINGS } from './lib/listings.ts'
+import { keepDevQuery } from './lib/router.ts'
 import { REAL_VOTES, type VoteApi } from './lib/useVotes.tsx'
 
 let listings: Listing[] = LISTINGS
@@ -16,6 +17,7 @@ let votes: VoteApi = REAL_VOTES
 if (import.meta.env.DEV) {
   const mode = new URLSearchParams(window.location.search).get('fixtures')
   if (mode !== null) {
+    keepDevQuery(window.location.search)
     const { fixtureSetup } = await import('./dev/fixtures.ts')
     const setup = fixtureSetup(mode, LISTINGS)
     listings = setup.listings

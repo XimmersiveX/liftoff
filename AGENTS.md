@@ -17,6 +17,8 @@ the developer you're working for can override anything here.
 
 - `npm install`, then `npm run dev` (http://localhost:5173). `npm run votes` starts the vote server
   on port 8787; the dev server proxies `/api` to it. Without it the site works and voting shows as paused.
+- Add `?fixtures` to a dev-server address to see the site with 14 made-up listings and pretend votes
+  (`=empty`, `=paused`, `=slow`, `=<n>`; see `src/dev/fixtures.ts`). Dev only: none of it is built.
 - `npm test` runs the unit tests (vitest); `npm run build` type-checks (site and Node code) and builds to `dist/`.
 - `node scripts/listing.ts check --repo owner/name --url https://...` runs the listing check by hand
   (set `GITHUB_TOKEN` to avoid the 60-an-hour limit).
@@ -27,15 +29,19 @@ the developer you're working for can override anything here.
   re-check, not by hand (the sample listing is the exception until launch).
 - `shared/`: code used by the site, the scripts and the server. `listing.ts` is the listing contract
   (type, validation, allowed hosts, status); `votes.ts` the vote API contract; `secrets.ts` key patterns.
-- `src/`: the site (Vite + React). `src/lib/listings.ts` loads and orders listings, `src/lib/votes.ts`
-  calls the vote API, `src/config.ts` has the GitHub links (submit, verify, report).
+- `src/`: the site (Vite + React, no router or UI library). `src/lib/router.ts` is the small History-API
+  router (`/`, `/app/<id>`, `/get-listed`, `/about`), `src/lib/listings.ts` loads and orders listings,
+  `src/lib/voteState.ts` and `useVotes.tsx` hold vote state, `src/config.ts` has the GitHub links.
+  The look lives in `src/styles/` (`tokens.css` first); fonts are self-hosted from `@fontsource-variable`.
+- The build also writes `dist/app/<id>/index.html` per listing so a pasted link unfurls with the app's
+  own name and picture. Serve `dist/` with `try_files {path} {path}/index.html /index.html` (Caddy).
 - `scripts/listing.ts`: the bot's command line (`check`, `publish`, `recheck`); logic in `scripts/lib/`.
 - `server/`: the vote server (Node's built-in http and SQLite, no dependencies).
-- `.github/ISSUE_TEMPLATE/`: the listing, verify and report forms. Field labels must stay in step
+- `.github/ISSUE_TEMPLATE/`: the listing, verify, report and remove forms (remove is handled by hand). Field labels must stay in step
   with `LABELS` in `scripts/lib/issue.ts`.
 - `.github/workflows/`: CI, the listing check (on issue open/edit), publish (on the repo owner's
   `/approve <commit> <note>` comment, naming the commit they reviewed) and the nightly re-check.
-  The repo needs the labels `listing`, `verify` and `report` to exist: issue forms only apply labels
+  The repo needs the labels `listing`, `verify`, `report` and `remove` to exist: issue forms only apply labels
   that exist, and the workflows run only on labelled issues. Set the `SITE_URL` variable for links.
 
 ## Ways to hurt yourself here
@@ -46,7 +52,8 @@ the developer you're working for can override anything here.
   maintainer named in `/approve`, never at the branch's newest commit. Keep logic in `scripts/lib/`
   (tested); workflows only move files, commit and comment.
 - The vote server is the only thing strangers can write to. Keep it to votes; store a salted hash of
-  addresses, never the addresses.
+  addresses, never the addresses. The site doesn't send a Turnstile token yet, so leave
+  `TURNSTILE_SECRET` unset until it does, or every vote fails.
 - Never put a key-shaped string in the repo, tests included: the tests build fake keys at run time.
 - The listing check's patterns are a starting point for a person's review, not a security scanner;
   its wording must keep saying so.

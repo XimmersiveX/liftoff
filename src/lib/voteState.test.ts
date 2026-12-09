@@ -69,3 +69,9 @@ describe('nextVote', () => {
     expect(nextVote(ready, 'b')).toBe('unvote')
   })
 })
+
+it('voting leaves the Popular order alone until the next load', () => {
+  const s = votesReducer(ready, { type: 'toggle', id: 'b' })
+  expect(s.counts.b).toBe(0)
+  expect(s.rankCounts).toEqual({ a: 5, b: 1 })
+})

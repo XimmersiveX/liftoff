@@ -2,13 +2,12 @@
 // link, but a plain click changes the page without a reload.
 
 import type { AnchorHTMLAttributes, MouseEvent } from 'react'
-import { isLocalClick, navigate, useRoute, type Route } from '../lib/router.ts'
+import { isLocalClick, navigate, routeHref, type Route } from '../lib/router.ts'
 
 type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & { to: Route }
 
 export function Link({ to, onClick, target, children, ...rest }: Props) {
-  const { href } = useRoute()
-  const address = href(to)
+  const address = routeHref(to)
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e)
     if (!isLocalClick(e, target)) return

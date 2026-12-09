@@ -1,0 +1,21 @@
+name: Take my listing down
+description: You listed an app and want it off liftoff.
+title: "[Remove]: "
+labels: [remove]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open this from the GitHub account that listed the app. A person checks that and takes the
+        listing down; its votes go with it.
+  - type: input
+    id: listing
+    attributes:
+      label: Listing id
+      description: The last part of your listing's address on liftoff.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Anything we should know
+      description: Optional.

@@ -14,7 +14,7 @@ import { Home } from './pages/Home.tsx'
 import { ListingPage } from './pages/ListingPage.tsx'
 
 export function App({ listings, votes }: { listings: Listing[]; votes: VoteApi }) {
-  const { route } = useRoute()
+  const route = useRoute()
   const listing = route.name === 'listing' ? listings.find((l) => l.id === route.id) : undefined
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function App({ listings, votes }: { listings: Listing[]; votes: VoteApi }
   )
 }
 
-function Missing({ head, line }: { head: string; line: string }) {
+function Missing({ head, line, action }: { head: string; line: string; action?: ReactNode }) {
   return (
     <section className="hero hero--page hero--lone">
       <div className="container hero__in">
@@ -53,9 +53,11 @@ function Missing({ head, line }: { head: string; line: string }) {
           <h1>{head}</h1>
           <p className="lead">{line}</p>
           <p className="actions">
-            <Link className="btn btn--primary" to={HOME}>
-              Go to the showcase
-            </Link>
+            {action ?? (
+              <Link className="btn btn--primary" to={HOME}>
+                Go to the showcase
+              </Link>
+            )}
           </p>
         </div>
       </div>
@@ -78,19 +80,15 @@ class Fence extends Component<{ children: ReactNode }, { broken: boolean }> {
   render() {
     if (!this.state.broken) return this.props.children
     return (
-      <section className="hero hero--page hero--lone">
-        <div className="container hero__in">
-          <div className="hero__text">
-            <h1>This page broke.</h1>
-            <p className="lead">Something went wrong while drawing it. Loading it again usually fixes that.</p>
-            <p className="actions">
-              <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
-                Load it again
-              </button>
-            </p>
-          </div>
-        </div>
-      </section>
+      <Missing
+        head="This page broke."
+        line="Something went wrong while drawing it. Loading it again usually fixes that."
+        action={
+          <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
+            Load it again
+          </button>
+        }
+      />
     )
   }
 }

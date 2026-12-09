@@ -3,12 +3,11 @@
 
 import { IconAlert, IconChanged, IconCheck } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
-import { ISSUE_URL, SOURCE_URL } from '../config.ts'
+import { OUT as out, REMOVE_URL, SOURCE_URL } from '../config.ts'
 
 const DOES = ['Links to small apps on their makers’ own sites', 'Has a person read each one at one commit', 'Checks nightly for new commits and dead links', 'Counts upvotes with one cookie and no login']
 const DOES_NOT = ['Host, embed or run anyone’s code', 'Audit, certify or guarantee anything', 'Endorse an app or its maker', 'Charge for a listing']
 
-const out = { target: '_blank', rel: 'noopener' } as const
 
 export function About() {
   return (
@@ -108,8 +107,8 @@ export function About() {
               <dt>Take yours down</dt>
               <dd>
                 Makers can pull their own listing at any time.{' '}
-                <a className="link" href={ISSUE_URL} {...out}>
-                  Open an issue
+                <a className="link" href={REMOVE_URL} {...out}>
+                  Ask for it to come down
                 </a>{' '}
                 from the account that listed it.
               </dd>

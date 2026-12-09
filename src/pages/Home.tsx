@@ -26,8 +26,8 @@ export function Home({ route }: { route: HomeRoute }) {
 
   const shown = useMemo(() => {
     const kind = route.category === 'all' ? listings : listings.filter((l) => l.category === route.category)
-    return route.sort === 'new' ? byNewest(kind) : byPopular(kind, state.counts)
-  }, [listings, route.category, route.sort, state.counts])
+    return route.sort === 'new' ? byNewest(kind) : byPopular(kind, state.rankCounts)
+  }, [listings, route.category, route.sort, state.rankCounts])
 
   const landed = useMemo(() => (listings.length >= SLIP_FROM ? justLanded(listings).slice(0, 3) : []), [listings])
   const grid = listings.length >= GRID_FROM
@@ -59,7 +59,7 @@ export function Home({ route }: { route: HomeRoute }) {
           <h2 id="shelf-h" className="visually-hidden">
             All apps
           </h2>
-          {grid && <Toolbar sort={route.sort} category={route.category} />}
+          {grid && <Toolbar at={route} />}
 
           {listings.length === 0 && (
             <div className="blank">
@@ -131,8 +131,8 @@ const SORTS: { sort: Sort; label: string }[] = [
   { sort: 'new', label: 'New' },
 ]
 
-function Toolbar({ sort, category }: { sort: Sort; category: CategoryFilter }) {
-  const at: HomeRoute = { name: 'home', sort, category }
+function Toolbar({ at }: { at: HomeRoute }) {
+  const { sort, category } = at
   return (
     <div className="toolbar">
       <ul className="seg" aria-label="Order">

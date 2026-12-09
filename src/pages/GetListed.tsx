@@ -2,7 +2,7 @@
 
 import { IconOut } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
-import { SUBMIT_URL } from '../config.ts'
+import { OUT, SUBMIT_URL } from '../config.ts'
 
 const RULES: { title: string; line: string }[] = [
   { title: 'A static site', line: 'Plain HTML, CSS and JavaScript. No server of your own.' },
@@ -29,7 +29,7 @@ export function GetListed() {
             <div className="hero__side">
               <p className="lead">A listing is free. It takes one form and a GitHub account.</p>
               <p className="actions">
-                <a className="btn btn--primary" href={SUBMIT_URL} target="_blank" rel="noopener">
+                <a className="btn btn--primary" href={SUBMIT_URL} {...OUT}>
                   Open the listing form
                   <IconOut />
                 </a>
@@ -75,7 +75,7 @@ export function GetListed() {
           <h2 id="close-h" className="statement__line">
             A listing is a link, a reviewer’s note and a commit. Nothing more is promised.
           </h2>
-          <a className="btn" href={SUBMIT_URL} target="_blank" rel="noopener">
+          <a className="btn" href={SUBMIT_URL} {...OUT}>
             Open the listing form
             <IconOut />
           </a>
