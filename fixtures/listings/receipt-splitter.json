@@ -1,0 +1,18 @@
+{
+  "id": "receipt-splitter",
+  "name": "Receipt Splitter",
+  "tagline": "Split a bill fairly, including the person who only had soup.",
+  "description": "Type in what everyone ordered and it works out who owes what, tip and tax included. Nothing is sent anywhere: the sums happen in your browser.",
+  "category": "tool",
+  "url": "https://example-maker.github.io/receipt-splitter/",
+  "repo": "example-maker/receipt-splitter",
+  "maker": "example-maker",
+  "verifiedCommit": "3aed31f50df13672d5df48abe233638298c58808",
+  "verifiedAt": "2026-12-03T05:00:00Z",
+  "listedAt": "2026-12-03T08:00:00Z",
+  "review": "Pretend review for a pretend listing. Read the calculation code and the form handling. No analytics, no external scripts, no network calls.",
+  "preview": "/fixtures/previews/bars.svg",
+  "checkedAt": "2026-12-09T02:00:00Z",
+  "latestCommit": "2c8340cfbcb4d7aa016919b19bb6c350cba6f9ba",
+  "siteUp": true
+}

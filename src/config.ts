@@ -15,3 +15,7 @@ export const reportUrl = (id: string) => `${issues}?template=report.yml&listing=
 
 export const commitUrl = (repo: string, sha: string) => `https://github.com/${repo}/commit/${sha}`
 export const compareUrl = (repo: string, from: string, to: string) => `https://github.com/${repo}/compare/${from}...${to}`
+
+/** liftoff's own source, and the plain "new issue" page (asking for a listing to be removed goes there). */
+export const SOURCE_URL = `https://github.com/${LIFTOFF_REPO}`
+export const ISSUE_URL = `${issues}/choose`

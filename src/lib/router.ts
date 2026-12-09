@@ -1,0 +1,105 @@
+// A small router on the History API: four pages and a not-found. Production (Caddy) and the dev
+// server both fall back to index.html, so every path below loads the app.
+//
+//   /                     the showcase   (?sort=new, ?cat=game|tool|toy|other)
+//   /app/<listing id>     one listing
+//   /get-listed           how to get listed
+//   /about                what liftoff is and isn't
+
+import { useSyncExternalStore } from 'react'
+import { CATEGORIES, type Category } from '../../shared/listing.ts'
+
+export type Sort = 'popular' | 'new'
+export type CategoryFilter = Category | 'all'
+
+export type Route =
+  | { name: 'home'; sort: Sort; category: CategoryFilter }
+  | { name: 'listing'; id: string }
+  | { name: 'get-listed' }
+  | { name: 'about' }
+  | { name: 'not-found' }
+
+export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all' }
+
+const LISTING_PATH = /^\/app\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)$/
+
+/** Which page an address shows. A trailing slash is fine; anything unknown is not-found. */
+export function parseRoute(pathname: string, search = ''): Route {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') || '/' : pathname || '/'
+  if (path === '/') {
+    const q = new URLSearchParams(search)
+    const cat = q.get('cat')
+    return {
+      name: 'home',
+      sort: q.get('sort') === 'new' ? 'new' : 'popular',
+      category: CATEGORIES.includes(cat as Category) ? (cat as Category) : 'all',
+    }
+  }
+  if (path === '/get-listed') return { name: 'get-listed' }
+  if (path === '/about') return { name: 'about' }
+  const m = LISTING_PATH.exec(path)
+  if (m) return { name: 'listing', id: m[1] }
+  return { name: 'not-found' }
+}
+
+/**
+ * The address of a page. `carry` is the current query string: the dev-only `fixtures` switch in it
+ * is kept from page to page, everything else is dropped.
+ */
+export function routeHref(route: Route, carry = ''): string {
+  const q = new URLSearchParams()
+  let path = '/'
+  if (route.name === 'home') {
+    if (route.sort !== 'popular') q.set('sort', route.sort)
+    if (route.category !== 'all') q.set('cat', route.category)
+  } else if (route.name === 'listing') path = `/app/${route.id}`
+  else if (route.name === 'get-listed') path = '/get-listed'
+  else if (route.name === 'about') path = '/about'
+  const fixtures = new URLSearchParams(carry).get('fixtures')
+  if (fixtures !== null) q.set('fixtures', fixtures)
+  // "fixtures=" reads worse than "fixtures" and means the same.
+  const query = q.toString().replace(/=(?=&|$)/g, '')
+  return query ? `${path}?${query}` : path
+}
+
+/** Should a click on this link be handled here, or left to the browser (new tab, other site)? */
+export function isLocalClick(e: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; defaultPrevented: boolean }, target?: string | null): boolean {
+  return !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && (!target || target === '_self')
+}
+
+// ---- the browser side -------------------------------------------------------------------------
+
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((l) => l())
+
+function subscribe(l: () => void): () => void {
+  listeners.add(l)
+  window.addEventListener('popstate', l)
+  return () => {
+    listeners.delete(l)
+    window.removeEventListener('popstate', l)
+  }
+}
+
+const snapshot = () => window.location.pathname + window.location.search
+
+/** Go to an address on this site without reloading. A new page starts at its top. */
+export function navigate(href: string): void {
+  const before = window.location.pathname
+  window.history.pushState(null, '', href)
+  emit()
+  if (window.location.pathname !== before) {
+    window.scrollTo(0, 0)
+    // Move keyboard and screen-reader focus to the new page's content.
+    requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }))
+  }
+}
+
+/** The current route, and a function that builds links which keep the dev fixtures switch. */
+export function useRoute(): { route: Route; href: (r: Route) => string } {
+  const at = useSyncExternalStore(subscribe, snapshot)
+  const cut = at.indexOf('?')
+  const pathname = cut < 0 ? at : at.slice(0, cut)
+  const search = cut < 0 ? '' : at.slice(cut)
+  return { route: parseRoute(pathname, search), href: (r) => routeHref(r, search) }
+}
