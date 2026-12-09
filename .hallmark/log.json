@@ -1,0 +1,28 @@
+[
+ {
+  "shape": "Portfolio Grid",
+  "theme": "hum",
+  "axes": "light/rounded-sans/chromatic-yellow",
+  "hero": "Banner",
+  "nav": "floating pill",
+  "footer": "letter close",
+  "imagery": "the makers own preview pictures, a big initial on coloured paper where there is none",
+  "photos": [],
+  "entry": "a split head with a just-landed slip beside it",
+  "fingerprint": "cut paper, torn sheets, card-stock controls that press down, commit hashes set large in mono",
+  "sections": [
+   "Hero",
+   "Filter row",
+   "Listing grid",
+   "Footer"
+  ],
+  "signature": "the review slip, a torn sheet coloured by status with the reviewed commit set large",
+  "waived": [
+   "59",
+   "78"
+  ],
+  "prompt": "a showcase of small static apps with reviewed verified-at-commit listings and one-tap upvotes",
+  "date": "2026-12-09",
+  "mode": "build"
+ }
+]
