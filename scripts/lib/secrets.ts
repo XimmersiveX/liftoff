@@ -1,4 +1,4 @@
-// Key-shaped strings that must never be in code a browser can see. Publishable keys (Stripe pk_,
+// Key-shaped strings that must never be in a listed app's code (anyone can read it in the browser). Publishable keys (Stripe pk_,
 // Supabase anon, Firebase web config) are public by design and not flagged.
 
 interface SecretPattern {
@@ -19,18 +19,10 @@ const SECRET_PATTERNS: SecretPattern[] = [
   { name: 'a Slack token', re: /xox[baprs]-[A-Za-z0-9-]{10,}/ },
 ]
 
-function base64UrlDecode(s: string): string {
-  try {
-    return atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '='))
-  } catch {
-    return ''
-  }
-}
-
 /** Supabase's service_role key is a JWT whose payload says role "service_role": full database access. */
 function hasSupabaseServiceKey(text: string): boolean {
   for (const m of text.matchAll(/eyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}/g)) {
-    if (/"role"\s*:\s*"service_role"/.test(base64UrlDecode(m[1]))) return true
+    if (/"role"\s*:\s*"service_role"/.test(Buffer.from(m[1], 'base64url').toString('utf8'))) return true
   }
   return false
 }

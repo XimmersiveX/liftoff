@@ -1,0 +1,59 @@
+name: List my app
+description: Ask for your app to be listed on liftoff. A bot checks it, then a person reviews it.
+title: "[List]: "
+labels: [listing]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        liftoff lists apps that run as static sites from a **public GitHub repo**, live on
+        **GitHub Pages** (something.github.io) or **Cloudflare Pages** (something.pages.dev).
+        A bot checks your repo within a minute or two and comments here. A person then reviews it.
+        The review covers the exact commit checked; later pushes show as "update unverified" until you ask
+        for them to be verified.
+  - type: input
+    attributes:
+      label: App name
+      placeholder: Star Garden
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: One line about it
+      description: Up to 120 characters, shown on the card.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Description
+      description: A short paragraph (up to 600 characters) in your own words. What is it, who is it for?
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Category
+      options: [Game, Tool, Toy, Other]
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Live site
+      placeholder: https://your-name.github.io/your-app/
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Repository
+      placeholder: https://github.com/your-name/your-app
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Anything else
+      description: Optional. Anything the reviewer should know, like why the app talks to another server.
+  - type: checkboxes
+    attributes:
+      label: Rules
+      options:
+        - label: I made this app or have the right to list it, and it doesn't collect people's data without saying so.
+          required: true

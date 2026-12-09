@@ -1,0 +1,23 @@
+name: Verify my update
+description: You pushed changes to a listed app; ask for the new commit to be reviewed.
+title: "[Verify]: "
+labels: [verify]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Until it's reviewed, your listing stays on the commit that was last verified and shows
+        "update unverified". The bot checks your newest commit; only the person who listed the app can ask.
+  - type: input
+    id: listing
+    attributes:
+      label: Listing id
+      description: The last part of your listing's address on liftoff.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What changed
+      description: A sentence or two for the reviewer.
+    validations:
+      required: true

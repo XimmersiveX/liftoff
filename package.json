@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "votes": "node server/votes.ts",
-    "check-listing": "node scripts/check-listing.ts"
+    "listing": "node scripts/listing.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

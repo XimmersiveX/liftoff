@@ -1,0 +1,58 @@
+# A maintainer approves with "/approve <commit> <review note>", naming the commit they reviewed.
+# scripts/listing.ts publish re-checks exactly that commit, writes the listing and the reply; this
+# workflow only commits, comments and closes. Issue and comment text reach the script as files.
+name: Listing publish
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.event.issue.state == 'open' &&
+      startsWith(github.event.comment.body, '/approve') &&
+      github.event.comment.user.login == github.repository_owner &&
+      (contains(github.event.issue.labels.*.name, 'listing') || contains(github.event.issue.labels.*.name, 'verify'))
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Write the listing
+        env:
+          BODY: ${{ github.event.issue.body }}
+          COMMENT: ${{ github.event.comment.body }}
+          MAKER: ${{ github.event.issue.user.login }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          printf '%s' "$COMMENT" > "$RUNNER_TEMP/comment.md"
+          node scripts/listing.ts publish --body-file "$RUNNER_TEMP/body.md" --comment-file "$RUNNER_TEMP/comment.md" \
+            --issue "$ISSUE" --maker "$MAKER" --out "$RUNNER_TEMP/reply.md" --message-file "$RUNNER_TEMP/message.txt"
+      - name: Commit it
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add listings
+          git commit -F "$RUNNER_TEMP/message.txt"
+          git push
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/reply.md"
+          gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
+      - name: Say why it wasn't published
+        if: failure()
+        run: |
+          if [ -s "$RUNNER_TEMP/reply.md" ]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/reply.md"
+          else
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Publishing failed; see the workflow log."
+          fi

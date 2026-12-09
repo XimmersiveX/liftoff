@@ -1,0 +1,23 @@
+name: Report something suspicious
+description: A listed app does something it shouldn't, or isn't what it says.
+title: "[Report]: "
+labels: [report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for looking out. Reports are read by a person. If an app asks for passwords, money or
+        personal details it shouldn't need, don't enter anything, and tell us here.
+  - type: input
+    id: listing
+    attributes:
+      label: Listing id
+      description: The last part of the listing's address on liftoff.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What did you see
+      description: What happened, and where in the app.
+    validations:
+      required: true

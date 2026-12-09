@@ -32,10 +32,10 @@ export interface Listing {
   preview?: string
   /** Number of the GitHub issue it came through. */
   issue?: number
-  // Written by the nightly re-check:
+  // Written by the nightly re-check (only when something changes):
   /** Newest commit on the default branch when last checked. */
   latestCommit?: string
-  /** ISO date-time of the last re-check. */
+  /** ISO date-time the re-check last changed latestCommit or siteUp. */
   checkedAt?: string
   /** The live URL answered at the last re-check. */
   siteUp?: boolean
@@ -53,6 +53,12 @@ export function listingStatus(l: Listing): ListingStatus {
   if (l.latestCommit && l.latestCommit !== l.verifiedCommit) return 'update-unverified'
   return 'verified'
 }
+
+/** Longest allowed text per field, also checked when a submission comes in. */
+export const LIMITS = { name: 60, tagline: 120, description: 600, review: 1200 } as const
+
+/** An ISO date-time to the second, as listing files store them. */
+export const nowIso = (d = new Date()) => d.toISOString().replace(/\.\d+Z$/, 'Z')
 
 const ID = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
 const SHA = /^[0-9a-f]{40}$/
@@ -93,13 +99,13 @@ export function validateListing(x: unknown): string[] {
     else if (v.length > max) errs.push(`${k} is longer than ${max} characters`)
   }
   str('id', 40)
-  str('name', 60)
-  str('tagline', 120)
-  str('description', 600)
+  str('name', LIMITS.name)
+  str('tagline', LIMITS.tagline)
+  str('description', LIMITS.description)
   str('url', 200)
   str('repo', 140)
   str('maker', 39)
-  str('review', 1200)
+  str('review', LIMITS.review)
   str('verifiedAt', 30)
   str('listedAt', 30)
   str('preview', 300, false)

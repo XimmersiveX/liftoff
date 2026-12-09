@@ -1,0 +1,44 @@
+# Checks a listing or verify request whenever the issue is opened or edited, and keeps one bot
+# comment up to date with the result. The issue text is untrusted: it only reaches the script as a file.
+name: Listing check
+on:
+  issues:
+    types: [opened, edited, reopened]
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: listing-${{ github.event.issue.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    if: >-
+      github.event.issue.state == 'open' &&
+      (contains(github.event.issue.labels.*.name, 'listing') || contains(github.event.issue.labels.*.name, 'verify'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Run the check
+        env:
+          BODY: ${{ github.event.issue.body }}
+          MAKER: ${{ github.event.issue.user.login }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          node scripts/listing.ts check --body-file "$RUNNER_TEMP/body.md" --maker "$MAKER" --out "$RUNNER_TEMP/comment.md"
+      - name: Post or update the bot comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- liftoff-check -->"))) | .id' | tail -n 1)
+          # (the marker is CHECK_MARKER in scripts/lib/check.ts)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
+          fi

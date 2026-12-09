@@ -1,0 +1,142 @@
+// The listing bot's command line, run by .github/workflows/ (and by hand for testing).
+//
+//   node scripts/listing.ts check   --repo owner/name --url https://... [--commit SHA]
+//   node scripts/listing.ts check   --body-file issue.md [--maker LOGIN] [--out comment.md]
+//   node scripts/listing.ts publish --body-file issue.md --comment-file approve.md --issue N --maker LOGIN
+//                                   --out reply.md --message-file commit.txt
+//   node scripts/listing.ts recheck
+//
+// GITHUB_TOKEN is used when set; SITE_URL makes links in the publish reply. The logic lives in
+// scripts/lib/ (tested); this file only reads and writes.
+
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { nowIso, validateListing, type Listing } from '../shared/listing.ts'
+import { checkListing, escapeHtml, formProblemMarkdown, pool, toMarkdown } from './lib/check.ts'
+import { LABELS, parseIssueForm, readSubmission, type Submission } from './lib/issue.ts'
+import { commitMessage, newListing, parseApproval, publishedMessage, reverified } from './lib/publish.ts'
+import { recheckListing } from './lib/recheck.ts'
+
+const LISTINGS_DIR = join(import.meta.dirname, '..', 'listings')
+const token = process.env.GITHUB_TOKEN || undefined
+
+function readListings(): Map<string, Listing> {
+  const out = new Map<string, Listing>()
+  for (const f of readdirSync(LISTINGS_DIR).filter((f) => f.endsWith('.json'))) {
+    const l = JSON.parse(readFileSync(join(LISTINGS_DIR, f), 'utf8')) as Listing
+    const errs = validateListing(l)
+    if (errs.length) throw new Error(`listings/${f}: ${errs.join('; ')}`)
+    if (`${l.id}.json` !== f) throw new Error(`listings/${f}: id "${l.id}" doesn't match the file name`)
+    out.set(l.id, l)
+  }
+  return out
+}
+
+const writeListing = (l: Listing) => writeFileSync(join(LISTINGS_DIR, `${l.id}.json`), JSON.stringify(l, null, 2) + '\n')
+
+/** Write to a file when one is given, else print. */
+const emit = (text: string, file?: string) => (file ? writeFileSync(file, text + '\n') : console.log(text))
+
+type Target = { kind: 'new'; sub: Submission } | { kind: 'verify'; listing: Listing }
+
+/** What a form asks for: a new listing, or re-verifying an existing one (the verify form has a listing id). */
+function target(body: string): Target | { errors: string[] } {
+  const id = (parseIssueForm(body)[LABELS.listing] ?? '').trim().toLowerCase()
+  if (id) {
+    const listing = readListings().get(id)
+    return listing ? { kind: 'verify', listing } : { errors: [`There's no listing with the id "${id}".`] }
+  }
+  const sub = readSubmission(body)
+  return sub.ok ? { kind: 'new', sub: sub.value } : { errors: sub.errors }
+}
+
+const repoAndUrl = (t: Target) => (t.kind === 'new' ? t.sub : t.listing)
+
+/** What will be shown on liftoff, echoed so the reviewer sees the exact text being approved. */
+function submissionMarkdown(v: Submission): string {
+  return ['', '### What will be listed', '', `**${escapeHtml(v.name)}** (${v.category}): ${escapeHtml(v.tagline)}`, '', `<pre>${escapeHtml(v.description)}</pre>`, '', `Live site: ${escapeHtml(v.url)}`].join('\n')
+}
+
+async function check(a: Args) {
+  if (!a['body-file']) {
+    if (!a.repo || !a.url) throw new Error('check needs --repo and --url, or --body-file')
+    emit(toMarkdown(await checkListing(a.repo, a.url, { token, commit: a.commit, submitter: a.maker })), a.out)
+    return
+  }
+  const t = target(readFileSync(a['body-file'], 'utf8'))
+  if ('errors' in t) return emit(formProblemMarkdown(t.errors), a.out)
+  const { repo, url } = repoAndUrl(t)
+  const r = await checkListing(repo, url, { token, submitter: a.maker })
+  emit(toMarkdown(r, t.kind === 'new' ? submissionMarkdown(t.sub) : ''), a.out)
+}
+
+async function publish(a: Args) {
+  const { 'body-file': bodyFile, 'comment-file': commentFile, issue, maker, out, 'message-file': messageFile } = a
+  if (!bodyFile || !commentFile || !issue || !maker || !out || !messageFile) {
+    throw new Error('publish needs --body-file, --comment-file, --issue, --maker, --out and --message-file')
+  }
+  try {
+    const approval = parseApproval(readFileSync(commentFile, 'utf8'))
+    if ('error' in approval) throw new Error(approval.error)
+    const t = target(readFileSync(bodyFile, 'utf8'))
+    if ('errors' in t) throw new Error(t.errors.join(' '))
+    if (t.kind === 'verify' && t.listing.maker.toLowerCase() !== maker.toLowerCase()) {
+      throw new Error(`Only ${t.listing.maker}, who listed it, can ask for an update to be verified.`)
+    }
+
+    // Check again at exactly the commit the maintainer named, so what's published is what was reviewed.
+    const { repo, url } = repoAndUrl(t)
+    const result = await checkListing(repo, url, { token, commit: approval.commit, submitter: maker })
+    const meta = { review: approval.review, maker, issue: Number(issue), at: nowIso() }
+    let listing: Listing
+    if (t.kind === 'verify') listing = reverified(t.listing, result, meta)
+    else {
+      const existing = readListings()
+      const same = [...existing.values()].find((l) => l.repo.toLowerCase() === result.repo.toLowerCase() && l.url === t.sub.url)
+      if (same) throw new Error(`This app is already listed as "${same.id}". Use the verify form for updates.`)
+      listing = newListing(t.sub, result, meta, new Set(existing.keys()))
+    }
+    writeListing(listing)
+    writeFileSync(messageFile, commitMessage(listing, t.kind) + '\n')
+    emit(publishedMessage(listing, t.kind, process.env.SITE_URL ?? ''), out)
+    console.log(`${t.kind === 'new' ? 'Listed' : 'Re-verified'} ${listing.id} at ${listing.verifiedCommit}`)
+  } catch (e) {
+    emit(`Not published: ${escapeHtml((e as Error).message)}`, out)
+    throw e
+  }
+}
+
+async function recheck() {
+  const changed: Listing[] = []
+  await pool([...readListings().values()], 5, async (l) => {
+    const next = await recheckListing(l, { token })
+    if (next) changed.push(next)
+  })
+  for (const l of changed) {
+    writeListing(l)
+    console.log(`${l.id}: ${l.latestCommit !== l.verifiedCommit ? 'update unverified' : 'verified'}${l.siteUp ? '' : ', down'}`)
+  }
+  if (!changed.length) console.log('No changes.')
+}
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: Object.fromEntries(
+    ['repo', 'url', 'commit', 'body-file', 'comment-file', 'issue', 'maker', 'out', 'message-file'].map((k) => [k, { type: 'string' as const }]),
+  ),
+})
+type Args = Record<string, string | undefined>
+
+const commands: Record<string, (a: Args) => Promise<void>> = { check, publish, recheck }
+const run = commands[positionals[0] ?? '']
+if (!run) {
+  console.error('Usage: node scripts/listing.ts check|publish|recheck [options] (see the top of this file)')
+  process.exit(2)
+}
+try {
+  await run(values as Args)
+} catch (e) {
+  console.error((e as Error).message)
+  process.exit(1)
+}
