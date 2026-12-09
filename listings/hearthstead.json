@@ -1,0 +1,15 @@
+{
+  "id": "hearthstead",
+  "name": "Hearthstead",
+  "tagline": "An idle village builder: gather, build, grow your hamlet into a city.",
+  "description": "A 2D civilization clicker for the browser. Start with a few huts, gather wood and stone, and grow your hamlet into a city. Plays on a phone or a desktop and can be installed as an app.",
+  "category": "game",
+  "url": "https://ximmersivex.github.io/hearthstead/",
+  "repo": "XimmersiveX/hearthstead",
+  "maker": "XimmersiveX",
+  "verifiedCommit": "0937f6fa0b4d4e802b448d59f5370ab8e197a95f",
+  "verifiedAt": "2026-12-09T00:00:00Z",
+  "listedAt": "2026-12-09T00:00:00Z",
+  "review": "Sample listing added by hand while liftoff is being built; it goes through the real listing process before launch.",
+  "preview": "https://raw.githubusercontent.com/XimmersiveX/hearthstead/0937f6fa0b4d4e802b448d59f5370ab8e197a95f/images/og-image.jpg"
+}
