@@ -11,6 +11,11 @@ export interface VotesState {
   /** The counts as they were when the page loaded them: the Popular order uses these, so a card
    *  doesn't jump away from under the visitor's finger when they vote. */
   rankCounts: Record<string, number>
+  /** Listing id → times its "Open the app" was pressed, all time, as loaded. */
+  plays: Record<string, number>
+  /** This week's opens and votes, as loaded: the Trending order uses these, so it holds still too. */
+  playsWeek: Record<string, number>
+  votesWeek: Record<string, number>
   /** Listing ids this visitor has voted for. */
   mine: string[]
   /** Listing ids with a vote on its way to the server. */
@@ -27,7 +32,7 @@ export type VotesAction =
   | { type: 'failed'; id: string; message: string }
   | { type: 'clear-error'; id: string }
 
-export const INITIAL_VOTES: VotesState = { status: 'loading', counts: {}, rankCounts: {}, mine: [], pending: [], errors: {} }
+export const INITIAL_VOTES: VotesState = { status: 'loading', counts: {}, rankCounts: {}, plays: {}, playsWeek: {}, votesWeek: {}, mine: [], pending: [], errors: {} }
 
 const without = <T>(list: T[], x: T) => list.filter((y) => y !== x)
 
@@ -47,8 +52,11 @@ function flip(s: VotesState, id: string): Pick<VotesState, 'counts' | 'mine'> {
 
 export function votesReducer(s: VotesState, a: VotesAction): VotesState {
   switch (a.type) {
-    case 'loaded':
-      return { ...s, status: 'ready', counts: a.summary.counts, rankCounts: a.summary.counts, mine: a.summary.mine, pending: [], errors: {} }
+    case 'loaded': {
+      // An older vote server may not send the play counts yet; the page then shows none.
+      const { counts, mine, plays = {}, playsWeek = {}, votesWeek = {} } = a.summary as VoteSummary & Partial<Pick<VoteSummary, 'plays' | 'playsWeek' | 'votesWeek'>>
+      return { ...s, status: 'ready', counts, rankCounts: counts, plays, playsWeek, votesWeek, mine, pending: [], errors: {} }
+    }
     case 'unavailable':
       return { ...s, status: 'paused', pending: [] }
     case 'toggle':

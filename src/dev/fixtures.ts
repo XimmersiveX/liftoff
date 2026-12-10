@@ -8,10 +8,12 @@
 //   ?fixtures=paused   the pretend listings with the real vote API (paused when no server runs)
 //   ?fixtures=slow     pretend votes that take four seconds to answer, to see the loading state
 //
-// Voting for "Rate Limit Lab" always fails, to see an error.
+// Voting for "Rate Limit Lab" always fails, to see an error; its opens-per-day chart never loads
+// either. Opens and this week's numbers are made up from each listing's votes, the same every time.
 
 import { validateListing, type Listing } from '../../shared/listing.ts'
-import type { VoteResult, VoteSummary } from '../../shared/votes.ts'
+import { PLAY_DAYS, type PlayHistory, type VoteResult, type VoteSummary } from '../../shared/votes.ts'
+import { hashOf } from '../lib/format.ts'
 import type { VoteApi } from '../lib/useVotes.tsx'
 import { VoteError } from '../lib/votes.ts'
 import counts from '../../fixtures/votes.json'
@@ -44,15 +46,46 @@ export function fixtureListings(now = Date.now()): Listing[] {
 const FAILS = 'rate-limit-lab'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** How much of a listing's all-time numbers happened this week: a few are having a moment. */
+const WEEK_SHARE = [0.03, 0.07, 0.16, 0.45]
+
+/** Pretend opens for a listing with this many votes: roughly eight opens a vote. */
+export function fakePlays(id: string, votes: number): { plays: number; playsWeek: number; votesWeek: number } {
+  const h = hashOf(id)
+  const share = WEEK_SHARE[h % WEEK_SHARE.length]
+  const plays = votes === 0 ? 0 : votes * (5 + (h % 7)) + (h % 40)
+  return { plays, playsWeek: Math.round(plays * share), votesWeek: Math.round(votes * share) }
+}
+
+/** Pretend opens per day, ending today: a steady trickle with noise, and this week's share on top. */
+export function fakeHistory(id: string, votes: number, now = Date.now()): PlayHistory {
+  const { plays, playsWeek } = fakePlays(id, votes)
+  const before = Math.min(plays - playsWeek, playsWeek * 3) / (PLAY_DAYS - 7)
+  const days = Array.from({ length: PLAY_DAYS }, (_, i) => {
+    const ago = PLAY_DAYS - 1 - i
+    const noise = 0.4 + (hashOf(`${id}:${i}`) % 120) / 100
+    return { day: new Date(now - ago * 86_400_000).toISOString().slice(0, 10), plays: Math.round((ago < 7 ? playsWeek / 7 : before) * noise) }
+  })
+  return { id, days }
+}
+
 /** A vote server that lives in this tab's memory and forgets everything on reload. */
 export function fakeVotes(delay = 120): VoteApi {
   const tally: Record<string, number> = { ...counts }
   const mine = new Set<string>(['tidepool'])
+  const opened = new Set<string>()
   const result = (id: string): VoteResult => ({ id, count: tally[id] ?? 0, voted: mine.has(id) })
   return {
     async getVotes(): Promise<VoteSummary> {
       await wait(delay)
-      return { counts: { ...tally }, mine: [...mine], plays: {}, playsWeek: {}, votesWeek: {} }
+      const summary: VoteSummary = { counts: { ...tally }, mine: [...mine], plays: {}, playsWeek: {}, votesWeek: {} }
+      for (const [id, votes] of Object.entries(tally)) {
+        const fake = fakePlays(id, votes)
+        summary.plays[id] = fake.plays + (opened.has(id) ? 1 : 0)
+        summary.playsWeek[id] = fake.playsWeek + (opened.has(id) ? 1 : 0)
+        summary.votesWeek[id] = fake.votesWeek
+      }
+      return summary
     },
     async vote(id) {
       await wait(Math.min(delay, 400))
@@ -65,6 +98,14 @@ export function fakeVotes(delay = 120): VoteApi {
       await wait(Math.min(delay, 400))
       if (mine.delete(id)) tally[id] = Math.max(0, (tally[id] ?? 0) - 1)
       return result(id)
+    },
+    play(id) {
+      opened.add(id)
+    },
+    async getPlays(id) {
+      await wait(delay * 2)
+      if (id === FAILS) throw new VoteError('Voting is paused right now. Try again later.')
+      return fakeHistory(id, tally[id] ?? 0)
     },
   }
 }

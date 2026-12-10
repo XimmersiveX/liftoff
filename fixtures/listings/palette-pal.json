@@ -11,5 +11,17 @@
   "verifiedAt": "2026-12-09T05:00:00Z",
   "listedAt": "2026-12-09T08:00:00Z",
   "review": "Pretend review for a pretend listing. Read all four source files at this commit. No network calls; the only storage is the last palette, kept in the browser.",
-  "preview": "/fixtures/previews/type.svg"
+  "preview": "/fixtures/previews/type.svg",
+  "tags": [
+    "colour",
+    "design"
+  ],
+  "help": {
+    "kinds": [
+      "design",
+      "code"
+    ],
+    "note": "First project. I would like a second pair of eyes on the layout and on the colour maths."
+  },
+  "license": "MIT"
 }

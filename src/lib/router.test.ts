@@ -4,11 +4,20 @@ import { HOME, isLocalClick, parseRoute, routeHref } from './router.ts'
 describe('parseRoute', () => {
   it('reads the showcase and its filters', () => {
     expect(parseRoute('/')).toEqual(HOME)
-    expect(parseRoute('/', '?sort=new&cat=tool')).toEqual({ name: 'home', sort: 'new', category: 'tool' })
+    expect(parseRoute('/', '?sort=new&cat=tool')).toEqual({ ...HOME, sort: 'new', category: 'tool' })
+    expect(parseRoute('/', '?sort=trending')).toEqual({ ...HOME, sort: 'trending' })
+    expect(parseRoute('/', '?help=1&cat=game&tag=pixel-art')).toEqual({ ...HOME, category: 'game', help: true, tag: 'pixel-art' })
   })
 
   it('falls back to the defaults for filters it does not know', () => {
     expect(parseRoute('/', '?sort=oldest&cat=widgets')).toEqual(HOME)
+    expect(parseRoute('/', '?help=yes&tag=')).toEqual(HOME)
+    expect(parseRoute('/', '?tag=not%20a%20tag')).toEqual(HOME)
+    expect(parseRoute('/', '?tag=<b>')).toEqual(HOME)
+  })
+
+  it('reads a tag in any case, since tags are stored lowercase', () => {
+    expect(parseRoute('/', '?tag=Puzzle')).toEqual({ ...HOME, tag: 'puzzle' })
   })
 
   it('reads a listing address, with or without a trailing slash', () => {
@@ -31,15 +40,17 @@ describe('parseRoute', () => {
 describe('routeHref', () => {
   it('writes the shortest address for each page', () => {
     expect(routeHref(HOME)).toBe('/')
-    expect(routeHref({ name: 'home', sort: 'new', category: 'all' })).toBe('/?sort=new')
-    expect(routeHref({ name: 'home', sort: 'popular', category: 'toy' })).toBe('/?cat=toy')
+    expect(routeHref({ ...HOME, sort: 'new' })).toBe('/?sort=new')
+    expect(routeHref({ ...HOME, sort: 'trending', help: true })).toBe('/?sort=trending&help=1')
+    expect(routeHref({ ...HOME, tag: 'puzzle', category: 'game' })).toBe('/?cat=game&tag=puzzle')
+    expect(routeHref({ ...HOME, category: 'toy' })).toBe('/?cat=toy')
     expect(routeHref({ name: 'listing', id: 'hearthstead' })).toBe('/app/hearthstead')
     expect(routeHref({ name: 'get-listed' })).toBe('/get-listed')
     expect(routeHref({ name: 'about' })).toBe('/about')
   })
 
   it('round-trips through parseRoute', () => {
-    const routes = [HOME, { name: 'home', sort: 'new', category: 'game' }, { name: 'listing', id: 'a-1' }, { name: 'get-listed' }, { name: 'about' }] as const
+    const routes = [HOME, { ...HOME, sort: 'new', category: 'game' }, { ...HOME, sort: 'trending', help: true, tag: 'pixel-art' }, { name: 'listing', id: 'a-1' }, { name: 'get-listed' }, { name: 'about' }] as const
     for (const r of routes) {
       const [path, query = ''] = routeHref(r).split('?')
       expect(parseRoute(path, query && `?${query}`)).toEqual(r)
@@ -49,7 +60,8 @@ describe('routeHref', () => {
   it('carries the dev fixtures switch and nothing else', () => {
     expect(routeHref({ name: 'about' }, '?fixtures')).toBe('/about?fixtures')
     expect(routeHref({ name: 'listing', id: 'x' }, '?fixtures=paused&sort=new')).toBe('/app/x?fixtures=paused')
-    expect(routeHref({ name: 'home', sort: 'new', category: 'all' }, '?cat=toy&fixtures=3')).toBe('/?sort=new&fixtures=3')
+    expect(routeHref({ ...HOME, sort: 'new' }, '?cat=toy&fixtures=3')).toBe('/?sort=new&fixtures=3')
+    expect(routeHref({ ...HOME, help: true }, '?fixtures&tag=x')).toBe('/?help=1&fixtures')
     expect(routeHref({ name: 'about' }, '?sort=new')).toBe('/about')
   })
 })
