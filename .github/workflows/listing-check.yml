@@ -14,7 +14,8 @@ jobs:
   check:
     if: >-
       github.event.issue.state == 'open' &&
-      (contains(github.event.issue.labels.*.name, 'listing') || contains(github.event.issue.labels.*.name, 'verify'))
+      (contains(github.event.issue.labels.*.name, 'listing') || contains(github.event.issue.labels.*.name, 'verify') ||
+       contains(github.event.issue.labels.*.name, 'details'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

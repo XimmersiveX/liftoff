@@ -5,7 +5,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
-import type { VoteResult, VoteSummary } from '../shared/votes.ts'
+import { PLAY_DAYS, type PlayHistory, type VoteResult, type VoteSummary } from '../shared/votes.ts'
 
 export interface Config {
   /** SQLite file, or ':memory:'. */
@@ -26,6 +26,8 @@ export interface Config {
   rateLimit?: number
   /** Votes for one listing per address per day, across visitor ids (stops cookie-clearing stuffing). */
   perListingPerAddressPerDay?: number
+  /** Opens of one listing counted per address per day, across visitor ids. */
+  playsPerListingPerAddressPerDay?: number
   fetch?: typeof fetch
   now?: () => number
 }
@@ -39,6 +41,7 @@ export function createVoteHandler(cfg: Config) {
   const f = cfg.fetch ?? fetch
   const rateLimit = cfg.rateLimit ?? 60
   const perListing = cfg.perListingPerAddressPerDay ?? 3
+  const playsPerListing = cfg.playsPerListingPerAddressPerDay ?? 5
 
   const db = new DatabaseSync(cfg.dbPath)
   db.exec(`
@@ -51,6 +54,17 @@ export function createVoteHandler(cfg: Config) {
       PRIMARY KEY (listing, visitor)
     );
     CREATE INDEX IF NOT EXISTS votes_addr ON votes (addr, listing, at);
+    CREATE INDEX IF NOT EXISTS votes_at ON votes (at);
+    -- "Open the app" presses: one per visitor per listing per UTC day.
+    CREATE TABLE IF NOT EXISTS plays (
+      listing TEXT NOT NULL,
+      visitor TEXT NOT NULL,
+      day TEXT NOT NULL,
+      addr TEXT NOT NULL,
+      PRIMARY KEY (listing, visitor, day)
+    );
+    CREATE INDEX IF NOT EXISTS plays_day ON plays (day, listing);
+    CREATE INDEX IF NOT EXISTS plays_addr ON plays (addr, listing, day);
   `)
   const q = {
     counts: db.prepare('SELECT listing, COUNT(*) AS n FROM votes GROUP BY listing'),
@@ -60,7 +74,17 @@ export function createVoteHandler(cfg: Config) {
     add: db.prepare('INSERT OR IGNORE INTO votes (listing, visitor, addr, at) VALUES (?, ?, ?, ?)'),
     remove: db.prepare('DELETE FROM votes WHERE listing = ? AND visitor = ?'),
     sameAddr: db.prepare('SELECT COUNT(*) AS n FROM votes WHERE addr = ? AND listing = ? AND at > ?'),
+    votesSince: db.prepare('SELECT listing, COUNT(*) AS n FROM votes WHERE at > ? GROUP BY listing'),
+    plays: db.prepare('SELECT listing, COUNT(*) AS n FROM plays GROUP BY listing'),
+    playsSince: db.prepare('SELECT listing, COUNT(*) AS n FROM plays WHERE day >= ? GROUP BY listing'),
+    playDays: db.prepare('SELECT day, COUNT(*) AS n FROM plays WHERE listing = ? AND day >= ? GROUP BY day'),
+    addPlay: db.prepare('INSERT OR IGNORE INTO plays (listing, visitor, day, addr) VALUES (?, ?, ?, ?)'),
+    samePlayAddr: db.prepare('SELECT COUNT(*) AS n FROM plays WHERE addr = ? AND listing = ? AND day = ?'),
   }
+
+  /** listing → n, from a GROUP BY listing query. */
+  const tally = (rows: unknown[]) => Object.fromEntries((rows as { listing: string; n: number }[]).map((r) => [r.listing, Number(r.n)]))
+  const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10)
 
   // Sliding-window rate limit per address hash, in memory (a restart forgets it, which is fine).
   const recent = new Map<string, number[]>()
@@ -137,18 +161,37 @@ export function createVoteHandler(cfg: Config) {
       if (url.pathname === '/api/health') return send(res, 200, { ok: true })
 
       if (url.pathname === '/api/votes' && req.method === 'GET') {
-        const counts: VoteSummary['counts'] = {}
-        for (const row of q.counts.all() as { listing: string; n: number }[]) counts[row.listing] = Number(row.n)
+        const t = now()
         const visitor = visitorOf(req)
         const mine = visitor ? (q.mine.all(visitor) as { listing: string }[]).map((r) => r.listing) : []
-        return send(res, 200, { counts, mine, plays: {}, playsWeek: {}, votesWeek: {} } satisfies VoteSummary)
+        return send(res, 200, {
+          counts: tally(q.counts.all()),
+          mine,
+          plays: tally(q.plays.all()),
+          playsWeek: tally(q.playsSince.all(dayOf(t - 6 * DAY))),
+          votesWeek: tally(q.votesSince.all(t - 7 * DAY)),
+        } satisfies VoteSummary)
+      }
+
+      const p = /^\/api\/plays\/([a-z0-9-]{1,40})$/.exec(url.pathname)
+      if (p && req.method === 'GET') {
+        if (!cfg.listingIds().has(p[1])) return send(res, 404, { error: 'That app isn\'t listed.' })
+        const t = now()
+        const found = new Map((q.playDays.all(p[1], dayOf(t - (PLAY_DAYS - 1) * DAY)) as { day: string; n: number }[]).map((r) => [r.day, Number(r.n)]))
+        const days = Array.from({ length: PLAY_DAYS }, (_, i) => dayOf(t - (PLAY_DAYS - 1 - i) * DAY)).map((day) => ({ day, plays: found.get(day) ?? 0 }))
+        return send(res, 200, { id: p[1], days } satisfies PlayHistory)
       }
 
       const m = /^\/api\/votes\/([a-z0-9-]{1,40})$/.exec(url.pathname)
-      if (!m || (req.method !== 'POST' && req.method !== 'DELETE')) return send(res, 404, { error: 'Not found.' })
-      const id = m[1]
+      const isPlay = Boolean(p && req.method === 'POST')
+      if (!isPlay && (!m || (req.method !== 'POST' && req.method !== 'DELETE'))) return send(res, 404, { error: 'Not found.' })
+      const id = isPlay ? p![1] : m![1]
 
-      if (cfg.allowedOrigin && req.headers.origin !== cfg.allowedOrigin) return send(res, 403, { error: 'Votes only count from the liftoff site.' })
+      // A beacon may come without an Origin header; one from another site is refused.
+      const origin = req.headers.origin
+      if (cfg.allowedOrigin && origin !== cfg.allowedOrigin && !(isPlay && origin === undefined)) {
+        return send(res, 403, { error: 'Votes only count from the liftoff site.' })
+      }
       if (!cfg.listingIds().has(id)) return send(res, 404, { error: 'That app isn\'t listed.' })
 
       const ip = addressOf(req)
@@ -157,6 +200,15 @@ export function createVoteHandler(cfg: Config) {
 
       let visitor = visitorOf(req)
       const fresh = visitor ? undefined : (visitor = randomBytes(16).toString('base64url'))
+
+      if (isPlay) {
+        // Counted once per visitor per day, and only a few times per address, so reloads and fresh
+        // cookies don't run the number up. The answer is the same either way.
+        const day = dayOf(now())
+        const sameAddr = Number((q.samePlayAddr.get(addr, id, day) as { n: number }).n)
+        const counted = sameAddr < playsPerListing && Number(q.addPlay.run(id, visitor, day, addr).changes) > 0
+        return send(res, 200, { ok: true, counted }, fresh)
+      }
 
       if (req.method === 'DELETE') {
         q.remove.run(id, visitor)

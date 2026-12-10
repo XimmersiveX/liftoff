@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        liftoff lists apps that run as static sites from a **public GitHub repo**, live on
+        liftoff lists open-source apps that run as static sites from a **public GitHub repo**, live on
         **GitHub Pages** (something.github.io) or **Cloudflare Pages** (something.pages.dev).
         A bot checks your repo within a minute or two and comments here. A person then reviews it.
         The review covers the exact commit checked; later pushes show as "update unverified" until you ask
@@ -47,6 +47,26 @@ body:
       placeholder: https://github.com/your-name/your-app
     validations:
       required: true
+  - type: input
+    attributes:
+      label: Tags
+      description: Up to 5 words that help people find it and similar projects, separated by commas.
+      placeholder: puzzle, pixel-art, music
+  - type: checkboxes
+    attributes:
+      label: Looking for help
+      description: Optional. Tick what you'd like help with; your listing shows it and points people to your repo.
+      options:
+        - label: Code
+        - label: Art
+        - label: Sound
+        - label: Testing
+        - label: Design
+        - label: Writing
+  - type: textarea
+    attributes:
+      label: What help you need
+      description: If you ticked a box above, up to 280 characters on what you need. People reach you through your repo's issues or Discussions.
   - type: textarea
     attributes:
       label: Anything else

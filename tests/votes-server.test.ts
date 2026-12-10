@@ -32,9 +32,38 @@ describe('vote server', () => {
     expect(first.body).toEqual({ id: 'demo', count: 1, voted: true })
     expect(first.set).toMatch(/HttpOnly/)
     expect((await a('POST', '/api/votes/demo')).body.count).toBe(1)
-    expect((await a('GET', '/api/votes')).body).toEqual({ counts: { demo: 1 }, mine: ['demo'] })
+    expect((await a('GET', '/api/votes')).body).toEqual({ counts: { demo: 1 }, mine: ['demo'], plays: {}, playsWeek: {}, votesWeek: { demo: 1 } })
     expect((await visitor()('POST', '/api/votes/demo')).body.count).toBe(2)
     expect((await a('DELETE', '/api/votes/demo')).body).toEqual({ id: 'demo', count: 1, voted: false })
+  })
+
+  it('counts an open once per visitor per day, and keeps 30 days of history', async () => {
+    let t = Date.parse('2026-12-09T12:00:00Z')
+    const { visitor } = await start({ now: () => t })
+    const a = visitor()
+    expect((await a('POST', '/api/plays/demo')).body).toEqual({ ok: true, counted: true })
+    expect((await a('POST', '/api/plays/demo')).body.counted).toBe(false)
+    await visitor()('POST', '/api/plays/demo')
+    t += 86_400_000
+    await a('POST', '/api/plays/demo')
+    const summary = (await a('GET', '/api/votes')).body
+    expect(summary.plays).toEqual({ demo: 3 })
+    expect(summary.playsWeek).toEqual({ demo: 3 })
+    const h = (await a('GET', '/api/plays/demo')).body
+    expect(h.days).toHaveLength(30)
+    expect(h.days.slice(-2)).toEqual([{ day: '2026-12-09', plays: 2 }, { day: '2026-12-10', plays: 1 }])
+    t += 7 * 86_400_000
+    expect((await a('GET', '/api/votes')).body.playsWeek).toEqual({})
+    expect((await a('GET', '/api/plays/nope')).status).toBe(404)
+  })
+
+  it('caps opens from one address, and takes beacons without an Origin', async () => {
+    const { visitor } = await start({ playsPerListingPerAddressPerDay: 2, allowedOrigin: 'https://liftoff.example' })
+    expect((await visitor()('POST', '/api/plays/demo')).body.counted).toBe(true)
+    expect((await visitor()('POST', '/api/plays/demo')).body.counted).toBe(true)
+    expect((await visitor()('POST', '/api/plays/demo')).body.counted).toBe(false)
+    expect((await visitor()('POST', '/api/plays/demo', { headers: { origin: 'https://evil.example' } })).status).toBe(403)
+    expect((await visitor()('POST', '/api/votes/demo')).status).toBe(403)
   })
 
   it('refuses unknown listings and bad paths', async () => {

@@ -1,9 +1,12 @@
 # liftoff
 
-A showcase of small apps people built (games, tools, toys) that run as static sites with public
-source on GitHub, hosted on GitHub Pages (`*.github.io`) or Cloudflare Pages (`*.pages.dev`).
+A showcase of small open-source apps people built (games, tools, toys) that run as static sites with
+public source on GitHub, hosted on GitHub Pages (`*.github.io`) or Cloudflare Pages (`*.pages.dev`).
 Visitors browse, open an app on its own site (liftoff only links out: it never hosts, embeds or runs
-anyone's code) and upvote the ones they like.
+anyone's code), upvote the ones they like, and find projects to build with: a maker can say they're
+looking for help (code, art, sound, testing, design, writing), and every listing links to where to
+join in or say "I'm building something like this". liftoff has no accounts or messages; all of that
+happens on GitHub (issues, Discussions, the repo's contributing guide).
 
 Makers get listed through GitHub issues on this repo, the way the Omarchy plugin marketplace works:
 a form, a bot check, a person's review, then the listing is published **pinned to the commit that was
@@ -36,12 +39,17 @@ the developer you're working for can override anything here.
 - The build also writes `dist/app/<id>/index.html` per listing so a pasted link unfurls with the app's
   own name and picture. Serve `dist/` with `try_files {path} {path}/index.html /index.html` (Caddy).
 - `scripts/listing.ts`: the bot's command line (`check`, `publish`, `recheck`); logic in `scripts/lib/`.
-- `server/`: the vote server (Node's built-in http and SQLite, no dependencies).
-- `.github/ISSUE_TEMPLATE/`: the listing, verify, report and remove forms (remove is handled by hand). Field labels must stay in step
+- `server/`: the vote server (Node's built-in http and SQLite, no dependencies). It also counts
+  "Open the app" presses (once per visitor per listing per day) for play counts and Trending.
+- The nightly re-check also records `helpIssues` / `firstIssues` (open "help wanted" / "good first
+  issue" issues, up to 100), `hasIssues` and `hasDiscussions`. `checkedAt` is when it last *changed*
+  something, not when it last ran.
+- `.github/ISSUE_TEMPLATE/`: the listing, verify, details (tags and help), report and remove forms
+  (remove is handled by hand). A details request changes no code, so it's approved with a plain `/approve`. Field labels must stay in step
   with `LABELS` in `scripts/lib/issue.ts`.
 - `.github/workflows/`: CI, the listing check (on issue open/edit), publish (on the repo owner's
   `/approve <commit> <note>` comment, naming the commit they reviewed) and the nightly re-check.
-  The repo needs the labels `listing`, `verify`, `report` and `remove` to exist: issue forms only apply labels
+  The repo needs the labels `listing`, `verify`, `details`, `report` and `remove` to exist: issue forms only apply labels
   that exist, and the workflows run only on labelled issues. Set the `SITE_URL` variable for links.
 
 ## Ways to hurt yourself here
@@ -51,8 +59,8 @@ the developer you're working for can override anything here.
 - What gets published must be what was reviewed: publish re-runs the check at the commit the
   maintainer named in `/approve`, never at the branch's newest commit. Keep logic in `scripts/lib/`
   (tested); workflows only move files, commit and comment.
-- The vote server is the only thing strangers can write to. Keep it to votes; store a salted hash of
-  addresses, never the addresses. The site doesn't send a Turnstile token yet, so leave
+- The vote server is the only thing strangers can write to. Keep it to votes and open counts; store a
+  salted hash of addresses, never the addresses, and never where a visitor came from. The site doesn't send a Turnstile token yet, so leave
   `TURNSTILE_SECRET` unset until it does, or every vote fails.
 - Never put a key-shaped string in the repo, tests included: the tests build fake keys at run time.
 - The listing check's patterns are a starting point for a person's review, not a security scanner;

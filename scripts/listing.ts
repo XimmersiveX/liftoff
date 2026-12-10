@@ -13,9 +13,9 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { nowIso, validateListing, type Listing } from '../shared/listing.ts'
-import { checkListing, escapeHtml, formProblemMarkdown, pool, toMarkdown } from './lib/check.ts'
-import { LABELS, parseIssueForm, readSubmission, type Submission } from './lib/issue.ts'
-import { commitMessage, newListing, parseApproval, publishedMessage, reverified } from './lib/publish.ts'
+import { CHECK_MARKER, checkListing, escapeHtml, formProblemMarkdown, pool, toMarkdown } from './lib/check.ts'
+import { LABELS, isDetailsForm, parseIssueForm, readDetails, readSubmission, type Details, type Submission } from './lib/issue.ts'
+import { commitMessage, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from './lib/publish.ts'
 import { recheckListing } from './lib/recheck.ts'
 
 const LISTINGS_DIR = join(import.meta.dirname, '..', 'listings')
@@ -38,10 +38,19 @@ const writeListing = (l: Listing) => writeFileSync(join(LISTINGS_DIR, `${l.id}.j
 /** Write to a file when one is given, else print. */
 const emit = (text: string, file?: string) => (file ? writeFileSync(file, text + '\n') : console.log(text))
 
-type Target = { kind: 'new'; sub: Submission } | { kind: 'verify'; listing: Listing }
+type Target = { kind: 'new'; sub: Submission } | { kind: 'verify'; listing: Listing } | { kind: 'details'; listing: Listing; details: Details }
 
-/** What a form asks for: a new listing, or re-verifying an existing one (the verify form has a listing id). */
+/**
+ * What a form asks for: a new listing, re-verifying an existing one (the verify form has a listing
+ * id), or new tags and help for one (the details form has a listing id and help fields).
+ */
 function target(body: string): Target | { errors: string[] } {
+  if (isDetailsForm(body)) {
+    const d = readDetails(body)
+    if (!d.ok) return { errors: d.errors }
+    const listing = readListings().get(d.value.id)
+    return listing ? { kind: 'details', listing, details: d.value } : { errors: [`There's no listing with the id "${d.value.id}".`] }
+  }
   const id = (parseIssueForm(body)[LABELS.listing] ?? '').trim().toLowerCase()
   if (id) {
     const listing = readListings().get(id)
@@ -53,9 +62,34 @@ function target(body: string): Target | { errors: string[] } {
 
 const repoAndUrl = (t: Target) => (t.kind === 'new' ? t.sub : t.listing)
 
+/** Tags and help as they'll show, for the reviewer. Tags and kinds are already checked words. */
+function helpLines(v: { tags?: string[]; help?: Details['help'] }): string[] {
+  return [
+    `Tags: ${v.tags?.join(', ') || 'none'}`,
+    '',
+    v.help ? `Looking for help with ${v.help.kinds.join(', ')}:` : 'Not looking for help.',
+    ...(v.help ? ['', `<pre>${escapeHtml(v.help.note)}</pre>`] : []),
+  ]
+}
+
 /** What will be shown on liftoff, echoed so the reviewer sees the exact text being approved. */
 function submissionMarkdown(v: Submission): string {
-  return ['', '### What will be listed', '', `**${escapeHtml(v.name)}** (${v.category}): ${escapeHtml(v.tagline)}`, '', `<pre>${escapeHtml(v.description)}</pre>`, '', `Live site: ${escapeHtml(v.url)}`].join('\n')
+  return ['', '### What will be listed', '', `**${escapeHtml(v.name)}** (${v.category}): ${escapeHtml(v.tagline)}`, '', `<pre>${escapeHtml(v.description)}</pre>`, '', `Live site: ${escapeHtml(v.url)}`, '', ...helpLines(v)].join('\n')
+}
+
+/** The bot's comment on a details request: no code check, just what would change and who may ask. */
+function detailsMarkdown(t: Extract<Target, { kind: 'details' }>, maker?: string): string {
+  const own = !maker || maker.toLowerCase() === t.listing.maker.toLowerCase()
+  return [
+    CHECK_MARKER,
+    `### Details for **${escapeHtml(t.listing.name)}**`,
+    '',
+    own ? 'From now on:' : `❌ Only ${t.listing.maker}, who listed it, can change its details.`,
+    '',
+    ...helpLines(t.details),
+    '',
+    'A maintainer approves this with `/approve`. No code is checked: the listing stays at its reviewed commit.',
+  ].join('\n')
 }
 
 async function check(a: Args) {
@@ -66,6 +100,7 @@ async function check(a: Args) {
   }
   const t = target(readFileSync(a['body-file'], 'utf8'))
   if ('errors' in t) return emit(formProblemMarkdown(t.errors), a.out)
+  if (t.kind === 'details') return emit(detailsMarkdown(t, a.maker), a.out)
   const { repo, url } = repoAndUrl(t)
   const r = await checkListing(repo, url, { token, submitter: a.maker })
   emit(toMarkdown(r, t.kind === 'new' ? submissionMarkdown(t.sub) : ''), a.out)
@@ -77,13 +112,19 @@ async function publish(a: Args) {
     throw new Error('publish needs --body-file, --comment-file, --issue, --maker, --out and --message-file')
   }
   try {
-    const approval = parseApproval(readFileSync(commentFile, 'utf8'))
-    if ('error' in approval) throw new Error(approval.error)
+    const comment = readFileSync(commentFile, 'utf8')
     const t = target(readFileSync(bodyFile, 'utf8'))
     if ('errors' in t) throw new Error(t.errors.join(' '))
-    if (t.kind === 'verify' && t.listing.maker.toLowerCase() !== maker.toLowerCase()) {
-      throw new Error(`Only ${t.listing.maker}, who listed it, can ask for an update to be verified.`)
+    if (t.kind !== 'new' && t.listing.maker.toLowerCase() !== maker.toLowerCase()) {
+      throw new Error(`Only ${t.listing.maker}, who listed it, can ask for this.`)
     }
+    if (t.kind === 'details') {
+      if (!isPlainApproval(comment)) throw new Error('Approve with `/approve`.')
+      const listing = withDetails(t.listing, t.details)
+      return finishPublish(listing, 'details', out, messageFile)
+    }
+    const approval = parseApproval(comment)
+    if ('error' in approval) throw new Error(approval.error)
 
     // Check again at exactly the commit the maintainer named, so what's published is what was reviewed.
     const { repo, url } = repoAndUrl(t)
@@ -97,14 +138,18 @@ async function publish(a: Args) {
       if (same) throw new Error(`This app is already listed as "${same.id}". Use the verify form for updates.`)
       listing = newListing(t.sub, result, meta, new Set(existing.keys()))
     }
-    writeListing(listing)
-    writeFileSync(messageFile, commitMessage(listing, t.kind) + '\n')
-    emit(publishedMessage(listing, t.kind, process.env.SITE_URL ?? ''), out)
-    console.log(`${t.kind === 'new' ? 'Listed' : 'Re-verified'} ${listing.id} at ${listing.verifiedCommit}`)
+    finishPublish(listing, t.kind, out, messageFile)
   } catch (e) {
     emit(`Not published: ${escapeHtml((e as Error).message)}`, out)
     throw e
   }
+}
+
+function finishPublish(listing: Listing, kind: 'new' | 'verify' | 'details', out: string, messageFile: string) {
+  writeListing(listing)
+  writeFileSync(messageFile, commitMessage(listing, kind) + '\n')
+  emit(publishedMessage(listing, kind, process.env.SITE_URL ?? ''), out)
+  console.log(commitMessage(listing, kind))
 }
 
 async function recheck() {

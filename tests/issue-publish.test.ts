@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { CheckResult } from '../scripts/lib/check.ts'
-import { LABELS, normaliseRepo, parseIssueForm, readSubmission, slugify } from '../scripts/lib/issue.ts'
-import { commitMessage, freeId, newListing, parseApproval, publishedMessage, reverified } from '../scripts/lib/publish.ts'
+import { HELP_KINDS } from '../shared/listing.ts'
+import { LABELS, isDetailsForm, normaliseRepo, parseIssueForm, parseTags, readDetails, readSubmission, slugify, ticked } from '../scripts/lib/issue.ts'
+import { commitMessage, freeId, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from '../scripts/lib/publish.ts'
 
 const BODY = `### App name
 
@@ -123,4 +124,87 @@ it('the issue forms use the labels the scripts read', () => {
 it('reports over-long text before review', () => {
   const s = readSubmission(BODY.replace('Plant stars, watch them grow.', 'x'.repeat(121)))
   expect(!s.ok && s.errors.join()).toMatch(/120/)
+})
+
+const HELP = `
+
+### Tags
+
+Puzzle, Pixel Art; #music
+
+### Looking for help
+
+- [X] Art
+- [ ] Code
+- [x] Sound
+
+### What help you need
+
+Someone to draw tiles and make a few loops.`
+
+describe('tags and help', () => {
+  it('reads tags and the ticked kinds of help', () => {
+    const s = readSubmission(BODY + HELP)
+    expect(s.ok && s.value).toMatchObject({ tags: ['puzzle', 'pixel-art', 'music'], help: { kinds: ['art', 'sound'], note: 'Someone to draw tiles and make a few loops.' } })
+  })
+  it('leaves both out when nothing is given', () => {
+    const s = readSubmission(BODY)
+    expect(s.ok && 'tags' in s.value).toBe(false)
+    expect(s.ok && 'help' in s.value).toBe(false)
+  })
+  it('needs a note when help is ticked, and at most five tags', () => {
+    const s = readSubmission(BODY + HELP.replace('Someone to draw tiles and make a few loops.', '_No response_').replace('Puzzle, Pixel Art; #music', 'a, b, c, d, e, f'))
+    expect(!s.ok && s.errors.join(' ')).toMatch(/What help you need.*|most is 5/)
+    expect(!s.ok && s.errors.length).toBe(2)
+  })
+  it('refuses odd tags', () => expect(parseTags('<b>hi</b>')).toHaveProperty('error'))
+  it('reads ticked boxes only', () => expect(ticked('- [X] Code\n- [ ] Art\n- [x] Sound')).toEqual(['Code', 'Sound']))
+  it('puts tags and help on a new listing, and keeps them on re-verify', () => {
+    const s = readSubmission(BODY + HELP)
+    if (!s.ok) throw new Error('bad fixture')
+    const l = newListing(s.value, { ...check, license: 'MIT', contributing: 'CONTRIBUTING.md' }, approval, new Set())
+    expect(l).toMatchObject({ tags: ['puzzle', 'pixel-art', 'music'], help: { kinds: ['art', 'sound'] }, license: 'MIT', contributing: 'CONTRIBUTING.md' })
+    const again = reverified(l, { ...check, commit: 'e'.repeat(40) }, approval)
+    expect(again.help).toEqual(l.help)
+    expect(again.license).toBeUndefined()
+  })
+})
+
+describe('details requests', () => {
+  const listing = (() => {
+    const s = readSubmission(BODY + HELP)
+    if (!s.ok) throw new Error('bad fixture')
+    return newListing(s.value, check, approval, new Set())
+  })()
+  const details = (extra: string) => `### Listing id\n\nstar-garden\n\n### Tags\n\ncozy\n\n### Looking for help\n\n${extra}\n\n### What help you need\n\nTesters on phones.`
+
+  it('is told apart from verify and new-listing forms', () => {
+    expect(isDetailsForm(details('- [X] Testing'))).toBe(true)
+    expect(isDetailsForm('### Listing id\n\nstar-garden\n\n### What changed\n\nStuff')).toBe(false)
+    expect(isDetailsForm(BODY + HELP)).toBe(false)
+  })
+  it('replaces tags and help', () => {
+    const d = readDetails(details('- [X] Testing'))
+    if (!d.ok) throw new Error(d.errors.join())
+    expect(withDetails(listing, d.value)).toMatchObject({ tags: ['cozy'], help: { kinds: ['testing'], note: 'Testers on phones.' }, verifiedCommit: SHA })
+  })
+  it('stops looking for help when no box is ticked', () => {
+    const d = readDetails(details('- [ ] Testing'))
+    if (!d.ok) throw new Error(d.errors.join())
+    expect(withDetails(listing, d.value)).not.toHaveProperty('help')
+  })
+  it('takes a plain /approve, and says what changed', () => {
+    expect(isPlainApproval('/approve')).toBe(true)
+    expect(isPlainApproval('/approved')).toBe(false)
+    expect(commitMessage(listing, 'details')).toBe("Update star-garden's tags and help")
+    expect(publishedMessage(listing, 'details', '')).toContain('Looking for help with art, sound.')
+  })
+})
+
+it('the details form uses the labels the scripts read', () => {
+  const text = readFileSync(join(import.meta.dirname, '..', '.github', 'ISSUE_TEMPLATE', 'details.yml'), 'utf8')
+  const listingForm = readFileSync(join(import.meta.dirname, '..', '.github', 'ISSUE_TEMPLATE', 'listing.yml'), 'utf8')
+  for (const k of ['listing', 'tags', 'helpKinds', 'helpNote'] as const) expect(text).toContain(`label: ${LABELS[k]}`)
+  for (const k of ['tags', 'helpKinds', 'helpNote'] as const) expect(listingForm).toContain(`label: ${LABELS[k]}`)
+  for (const kind of HELP_KINDS) expect(listingForm.toLowerCase()).toContain(`- label: ${kind}`)
 })

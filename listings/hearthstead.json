@@ -11,5 +11,12 @@
   "verifiedAt": "2026-12-09T00:00:00Z",
   "listedAt": "2026-12-09T00:00:00Z",
   "review": "Sample listing added by hand while liftoff is being built; it goes through the real listing process before launch.",
-  "preview": "https://raw.githubusercontent.com/XimmersiveX/hearthstead/0937f6fa0b4d4e802b448d59f5370ab8e197a95f/images/og-image.jpg"
+  "preview": "https://raw.githubusercontent.com/XimmersiveX/hearthstead/0937f6fa0b4d4e802b448d59f5370ab8e197a95f/images/og-image.jpg",
+  "latestCommit": "0937f6fa0b4d4e802b448d59f5370ab8e197a95f",
+  "siteUp": true,
+  "hasIssues": true,
+  "hasDiscussions": false,
+  "helpIssues": 0,
+  "firstIssues": 0,
+  "checkedAt": "2026-12-10T00:09:56Z"
 }

@@ -1,0 +1,37 @@
+name: Change my listing's tags or help
+description: Change your listing's tags, or say you're looking for help (or not any more).
+title: "[Details]: "
+labels: [details]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the person who listed the app can change it. This doesn't touch the reviewed commit.
+        Whatever you put here replaces what's there: leave the boxes unticked to stop looking for help.
+  - type: input
+    id: listing
+    attributes:
+      label: Listing id
+      description: The last part of your listing's address on liftoff.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Tags
+      description: Up to 5 words, separated by commas. Leave empty for no tags.
+      placeholder: puzzle, pixel-art, music
+  - type: checkboxes
+    attributes:
+      label: Looking for help
+      description: Optional. Tick what you'd like help with; your listing shows it and points people to your repo.
+      options:
+        - label: Code
+        - label: Art
+        - label: Sound
+        - label: Testing
+        - label: Design
+        - label: Writing
+  - type: textarea
+    attributes:
+      label: What help you need
+      description: If you ticked a box above, up to 280 characters on what you need. People reach you through your repo's issues or Discussions.

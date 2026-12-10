@@ -1,4 +1,5 @@
-# A maintainer approves with "/approve <commit> <review note>", naming the commit they reviewed.
+# A maintainer approves with "/approve <commit> <review note>", naming the commit they reviewed
+# (a details request, which changes no code, is approved with a plain "/approve").
 # scripts/listing.ts publish re-checks exactly that commit, writes the listing and the reply; this
 # workflow only commits, comments and closes. Issue and comment text reach the script as files.
 name: Listing publish
@@ -17,7 +18,8 @@ jobs:
       github.event.issue.state == 'open' &&
       startsWith(github.event.comment.body, '/approve') &&
       github.event.comment.user.login == github.repository_owner &&
-      (contains(github.event.issue.labels.*.name, 'listing') || contains(github.event.issue.labels.*.name, 'verify'))
+      (contains(github.event.issue.labels.*.name, 'listing') || contains(github.event.issue.labels.*.name, 'verify') ||
+       contains(github.event.issue.labels.*.name, 'details'))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

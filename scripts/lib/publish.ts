@@ -3,7 +3,7 @@
 
 import { LIMITS, validateListing, type Listing } from '../../shared/listing.ts'
 import type { CheckResult } from './check.ts'
-import { slugify, type Submission } from './issue.ts'
+import { slugify, type Details, type Submission } from './issue.ts'
 
 export interface Approval {
   /** The reviewer's note, from their /approve comment. */
@@ -49,6 +49,9 @@ function verifiedFields(check: CheckResult, approval: Approval): Partial<Listing
     latestCommit: check.commit,
     checkedAt: approval.at,
     siteUp: true,
+    // Read fresh at this commit; undefined drops a guide or licence that's gone (JSON leaves it out).
+    license: check.license,
+    contributing: check.contributing,
     ...(check.preview ? { preview: check.preview } : {}),
   }
 }
@@ -65,6 +68,8 @@ export function newListing(sub: Submission, check: CheckResult, approval: Approv
     repo: check.repo,
     maker: approval.maker,
     listedAt: approval.at,
+    ...(sub.tags ? { tags: sub.tags } : {}),
+    ...(sub.help ? { help: sub.help } : {}),
     ...fields,
   } as Listing)
 }
@@ -75,21 +80,36 @@ export function reverified(old: Listing, check: CheckResult, approval: Approval)
   return assertValid({ ...old, ...verifiedFields(check, approval) })
 }
 
+/** A details request: new tags and help, nothing else touched. Clearing a field removes it. */
+export function withDetails(old: Listing, d: Details): Listing {
+  if (d.id !== old.id) throw new Error(`The request is for "${d.id}", not "${old.id}".`)
+  const { tags: _t, help: _h, ...rest } = old
+  return assertValid({ ...rest, ...(d.tags ? { tags: d.tags } : {}), ...(d.help ? { help: d.help } : {}) })
+}
+
+/** "/approve" for a details request: no commit to name, since no code changes; a note is optional. */
+export const isPlainApproval = (comment: string) => /^\/approve\b/i.test(comment.trim())
+
 function assertValid(l: Listing): Listing {
   const errs = validateListing(l)
   if (errs.length) throw new Error(`The listing would be invalid: ${errs.join('; ')}`)
   return l
 }
 
-export type Kind = 'new' | 'verify'
+export type Kind = 'new' | 'verify' | 'details'
 
 export function commitMessage(l: Listing, kind: Kind): string {
+  if (kind === 'details') return `Update ${l.id}'s tags and help`
   return `${kind === 'new' ? 'List' : 'Re-verify'} ${l.id} at ${l.verifiedCommit.slice(0, 7)} (#${l.issue})`
 }
 
 /** The comment that tells the maker it's done. */
 export function publishedMessage(l: Listing, kind: Kind, siteUrl: string): string {
   const link = siteUrl ? `${siteUrl.replace(/\/+$/, '')}/app/${l.id}` : l.id
+  if (kind === 'details') {
+    const help = l.help ? `Looking for help with ${l.help.kinds.join(', ')}.` : 'Not looking for help.'
+    return ['<!-- liftoff-publication -->', `Updated: **${l.name}** ${link}`, '', `Tags: ${l.tags?.join(', ') || 'none'}. ${help}`, 'It shows on the site with the next deploy.'].join('\n')
+  }
   return [
     '<!-- liftoff-publication -->',
     `${kind === 'new' ? 'Published and verified' : 'Updated and verified'}: **${l.name}** ${link}`,

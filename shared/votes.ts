@@ -4,7 +4,7 @@
 // GET    /api/votes          → VoteSummary for every listing
 // POST   /api/votes/:id      → VoteResult (body: { turnstile?: string })
 // DELETE /api/votes/:id      → VoteResult (take your vote back)
-// POST   /api/plays/:id      → 204: someone pressed "Open the app" (counted once per visitor per day)
+// POST   /api/plays/:id      → { ok, counted }: someone pressed "Open the app" (once per visitor per day)
 // GET    /api/plays/:id      → PlayHistory: opens per day for the last PLAY_DAYS days
 //
 // A visitor is a random id in an http-only cookie; one vote per visitor per listing, plus a per-address

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --exclude '.claude/**'",
     "votes": "node server/votes.ts",
     "listing": "node scripts/listing.ts"
   },

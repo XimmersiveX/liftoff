@@ -30,6 +30,10 @@ export interface CheckResult {
   capabilities: Capability[]
   /** raw.githubusercontent.com URL of a preview image at the commit, if one was found. */
   preview?: string
+  /** SPDX id of the licence GitHub detects ("MIT"), when it recognises one. */
+  license?: string
+  /** Path of the contributing guide at the commit, if there is one. */
+  contributing?: string
   /** fail: something must change. review: a person must look at the capabilities. ready: nothing flagged. */
   outcome: 'fail' | 'review' | 'ready'
 }
@@ -224,7 +228,7 @@ export async function checkListing(repo: string, url: string, opts: CheckOptions
 
   // The repo: public, and the commit we check at.
   try {
-    const meta = await gh<{ private: boolean; archived: boolean; default_branch: string; html_url: string; full_name: string }>(
+    const meta = await gh<{ private: boolean; archived: boolean; default_branch: string; html_url: string; full_name: string; license: { spdx_id: string } | null }>(
       f, opts.token, `/repos/${repo}`,
     )
     if (meta.status === 404 || !meta.body) {
@@ -263,7 +267,16 @@ export async function checkListing(repo: string, url: string, opts: CheckOptions
     const readme = paths.find((p) => /^readme(\.[a-z]+)?$/i.test(p))
     add(readme ? 'pass' : 'fail', readme ? 'Has a README.' : 'Add a README that says what the app is and how to use it.')
     const license = paths.find((p) => /^(licen[sc]e|copying)(\.[a-z]+)?$/i.test(p))
-    add(license ? 'pass' : 'warn', license ? 'Has a licence file.' : 'No licence file: people can read the code but have no permission to reuse it. Fine, but say so if that is what you want.')
+    const spdx = meta.body.license?.spdx_id
+    if (license && spdx && spdx !== 'NOASSERTION') result.license = spdx
+    add(
+      license ? 'pass' : 'warn',
+      license
+        ? `Has a licence file${result.license ? ` (GitHub reads it as ${result.license})` : ''}.`
+        : 'No licence file: people can read the code but have no permission to reuse it or help with it. Add an open-source licence if you want contributors.',
+    )
+    result.contributing = paths.find((p) => /^(\.github\/|docs\/)?contributing(\.[a-z]+)?$/i.test(p))
+    add('info', result.contributing ? `Has a contributing guide: \`${result.contributing}\`.` : 'No contributing guide (CONTRIBUTING.md). Optional, but it helps if you are looking for help.')
 
     const toRead = blobs
       .filter((e) => TEXT_FILE.test(e.path) && !SKIP.test(e.path) && (e.size ?? 0) <= MAX_FILE_BYTES)
