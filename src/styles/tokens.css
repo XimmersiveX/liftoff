@@ -38,6 +38,7 @@
   --color-down-ink: oklch(42% 0.15 27);
   --color-on-ink-muted: oklch(80% 0.016 95);
   --color-ink-rule: oklch(36% 0.014 255);
+  --color-lilac: oklch(90% 0.05 305); --color-lilac-2: oklch(82% 0.08 305); --color-lilac-ink: oklch(40% 0.13 305);
   --color-scrim: oklch(20% 0.014 255 / 0.08);
   --text-md: 1.0625rem;
   --control: 52px; --control-s: 44px; --nav-height: 60px;

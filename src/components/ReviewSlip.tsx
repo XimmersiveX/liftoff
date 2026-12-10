@@ -4,7 +4,7 @@
 
 import { listingStatus, type Listing } from '../../shared/listing.ts'
 import { OUT as out, commitUrl, compareUrl, repoUrl, reportUrl, verifyUrl } from '../config.ts'
-import { formatDate, hostName, shortSha } from '../lib/format.ts'
+import { formatDate, hostName, licenceName, shortSha } from '../lib/format.ts'
 import { IconAlert, IconChanged, IconCheck, IconFlag } from './Icons.tsx'
 import { TornSheet } from './TornSheet.tsx'
 
@@ -72,12 +72,16 @@ export function ReviewSlip({ listing }: { listing: Listing }) {
               </dd>
             </div>
             <div>
+              <dt>Licence</dt>
+              <dd>{licenceName(listing.license)}</dd>
+            </div>
+            <div>
               <dt>Hosted on</dt>
               <dd>{hostName(listing.url)}</dd>
             </div>
             <div>
-              <dt>Last re-check</dt>
-              <dd>{listing.checkedAt ? <time dateTime={listing.checkedAt}>{formatDate(listing.checkedAt)}</time> : 'Not yet'}</dd>
+              <dt>Re-checked</dt>
+              <dd>Every night, for new commits and a dead link</dd>
             </div>
           </dl>
         </div>

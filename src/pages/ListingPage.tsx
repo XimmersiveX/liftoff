@@ -1,15 +1,22 @@
 // One listing, at an address its maker can share: the way out to the app, the vote, the maker's
-// own words, and the review slip.
+// own words, the review slip, then its code and how to build with its maker, and a few like it.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { listingStatus, type Listing } from '../../shared/listing.ts'
+import { BuildWith } from '../components/BuildWith.tsx'
+import { HelpTag, Tags } from '../components/Help.tsx'
 import { IconLink, IconOut } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
+import { ListingCard } from '../components/ListingCard.tsx'
+import { Plays } from '../components/Plays.tsx'
 import { PreviewView, usePreview } from '../components/Preview.tsx'
 import { ReviewSlip } from '../components/ReviewSlip.tsx'
 import { VoteButton, VoteNote } from '../components/VoteButton.tsx'
 import { bylineLead, formatDate, siteLabel } from '../lib/format.ts'
+import { similarTo, wantsHelp } from '../lib/listings.ts'
 import { HOME } from '../lib/router.ts'
+import { useListings } from '../lib/useListings.ts'
+import { useVotes } from '../lib/useVotes.tsx'
 import { OUT, profileUrl } from '../config.ts'
 import { listingTitle } from '../lib/sharePage.ts'
 
@@ -17,6 +24,9 @@ export function ListingPage({ listing }: { listing: Listing }) {
   const down = listingStatus(listing) === 'down'
   const image = usePreview(listing)
   const { src } = image
+  const all = useListings()
+  const { api } = useVotes()
+  const similar = useMemo(() => similarTo(listing, all), [listing, all])
 
   return (
     <article className={src ? 'listing' : 'listing listing--bare'}>
@@ -39,10 +49,16 @@ export function ListingPage({ listing }: { listing: Listing }) {
                 </a>
                 , listed <time dateTime={listing.listedAt}>{formatDate(listing.listedAt)}</time>
               </p>
+              {(listing.tags?.length || wantsHelp(listing)) && (
+                <div className="listing__marks">
+                  {wantsHelp(listing) && listing.help && <HelpTag help={listing.help} href="#build" />}
+                  <Tags listing={listing} />
+                </div>
+              )}
             </header>
 
             <div className="listing__act">
-              <a className="btn btn--primary btn--big" href={listing.url} {...OUT}>
+              <a className="btn btn--primary btn--big" href={listing.url} {...OUT} onClick={() => api.play(listing.id)} onAuxClick={(e) => e.button === 1 && api.play(listing.id)}>
                 Open the app
                 <IconOut />
               </a>
@@ -56,6 +72,7 @@ export function ListingPage({ listing }: { listing: Listing }) {
                 <b>{siteLabel(listing.url)}</b>
                 {down ? '.' : ' in a new tab.'} It runs on the maker’s site, not on liftoff.
               </p>
+              <Plays id={listing.id} />
             </div>
 
             <section className="listing__about" aria-labelledby="about-h">
@@ -75,6 +92,19 @@ export function ListingPage({ listing }: { listing: Listing }) {
             </div>
           </div>
         </div>
+
+        <BuildWith listing={listing} />
+
+        {similar.length > 0 && (
+          <section className="similar" aria-labelledby="similar-h">
+            <h2 id="similar-h">More like this</h2>
+            <ul className="cards">
+              {similar.map((l) => (
+                <ListingCard key={l.id} listing={l} />
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </article>
   )
