@@ -185,6 +185,12 @@ export function findCapabilities(files: Record<string, string>, siteHost: string
   return out
 }
 
+/** The licence GitHub recognises in a repo ("MIT"); undefined for none or one it can't name. */
+export function spdxOf(meta: { license?: { spdx_id: string } | null }): string | undefined {
+  const id = meta.license?.spdx_id
+  return id && id !== 'NOASSERTION' ? id : undefined
+}
+
 export async function gh<T>(f: typeof fetch, token: string | undefined, path: string): Promise<{ status: number; body: T | null }> {
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': USER_AGENT }
   if (token) headers.Authorization = `Bearer ${token}`
@@ -267,8 +273,8 @@ export async function checkListing(repo: string, url: string, opts: CheckOptions
     const readme = paths.find((p) => /^readme(\.[a-z]+)?$/i.test(p))
     add(readme ? 'pass' : 'fail', readme ? 'Has a README.' : 'Add a README that says what the app is and how to use it.')
     const license = paths.find((p) => /^(licen[sc]e|copying)(\.[a-z]+)?$/i.test(p))
-    const spdx = meta.body.license?.spdx_id
-    if (license && spdx && spdx !== 'NOASSERTION') result.license = spdx
+    const spdx = spdxOf(meta.body)
+    if (license && spdx) result.license = spdx
     add(
       license ? 'pass' : 'warn',
       license

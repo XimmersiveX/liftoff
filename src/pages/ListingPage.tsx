@@ -51,7 +51,7 @@ export function ListingPage({ listing }: { listing: Listing }) {
               </p>
               {(listing.tags?.length || wantsHelp(listing)) && (
                 <div className="listing__marks">
-                  {wantsHelp(listing) && listing.help && <HelpTag help={listing.help} href="#build" />}
+                  {wantsHelp(listing) && <HelpTag help={listing.help} href="#build" />}
                   <Tags listing={listing} />
                 </div>
               )}

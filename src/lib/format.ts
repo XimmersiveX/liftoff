@@ -1,6 +1,6 @@
 // How listing facts are worded on the page: commits, dates, counts, hosts.
 
-import { allowedHost, type Category, type HelpKind, type Listing } from '../../shared/listing.ts'
+import { allowedHost, type Category, type HelpKind, type Listing, ISSUE_COUNT_CAP } from '../../shared/listing.ts'
 
 const DAY = 86_400_000
 
@@ -42,10 +42,9 @@ export const voteWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'vote' : '
 export const openWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'open' : 'opens'}`
 
 /** The re-check stops counting a repo's labelled issues at this many. */
-export const ISSUE_CAP = 100
 
 /** "3", or "100+" once the re-check stopped counting. */
-export const issueCount = (n: number) => (n >= ISSUE_CAP ? `${ISSUE_CAP}+` : String(Math.max(0, Math.floor(n))))
+export const issueCount = (n: number) => (n >= ISSUE_COUNT_CAP ? `${ISSUE_COUNT_CAP}+` : String(Math.max(0, Math.floor(n))))
 
 /** "code", "art and sound", "code, art and testing": the kinds of help a maker asked for. */
 export function helpKinds(kinds: readonly HelpKind[]): string {

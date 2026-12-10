@@ -15,7 +15,7 @@ import { parseArgs } from 'node:util'
 import { nowIso, validateListing, type Listing } from '../shared/listing.ts'
 import { CHECK_MARKER, checkListing, escapeHtml, formProblemMarkdown, pool, toMarkdown } from './lib/check.ts'
 import { LABELS, isDetailsForm, parseIssueForm, readDetails, readSubmission, type Details, type Submission } from './lib/issue.ts'
-import { commitMessage, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from './lib/publish.ts'
+import { type Kind, commitMessage, helpLines, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from './lib/publish.ts'
 import { recheckListing } from './lib/recheck.ts'
 
 const LISTINGS_DIR = join(import.meta.dirname, '..', 'listings')
@@ -61,16 +61,6 @@ function target(body: string): Target | { errors: string[] } {
 }
 
 const repoAndUrl = (t: Target) => (t.kind === 'new' ? t.sub : t.listing)
-
-/** Tags and help as they'll show, for the reviewer. Tags and kinds are already checked words. */
-function helpLines(v: { tags?: string[]; help?: Details['help'] }): string[] {
-  return [
-    `Tags: ${v.tags?.join(', ') || 'none'}`,
-    '',
-    v.help ? `Looking for help with ${v.help.kinds.join(', ')}:` : 'Not looking for help.',
-    ...(v.help ? ['', `<pre>${escapeHtml(v.help.note)}</pre>`] : []),
-  ]
-}
 
 /** What will be shown on liftoff, echoed so the reviewer sees the exact text being approved. */
 function submissionMarkdown(v: Submission): string {
@@ -145,7 +135,7 @@ async function publish(a: Args) {
   }
 }
 
-function finishPublish(listing: Listing, kind: 'new' | 'verify' | 'details', out: string, messageFile: string) {
+function finishPublish(listing: Listing, kind: Kind, out: string, messageFile: string) {
   writeListing(listing)
   writeFileSync(messageFile, commitMessage(listing, kind) + '\n')
   emit(publishedMessage(listing, kind, process.env.SITE_URL ?? ''), out)

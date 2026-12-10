@@ -55,16 +55,17 @@ export function createVoteHandler(cfg: Config) {
     );
     CREATE INDEX IF NOT EXISTS votes_addr ON votes (addr, listing, at);
     CREATE INDEX IF NOT EXISTS votes_at ON votes (at);
-    -- "Open the app" presses: one per visitor per listing per UTC day.
+    -- "Open the app" presses: one per visitor per listing per UTC day. Rows older than PLAY_DAYS are
+    -- deleted (they only serve same-day de-duplication and the chart); play_totals keeps the all-time count.
     CREATE TABLE IF NOT EXISTS plays (
       listing TEXT NOT NULL,
-      visitor TEXT NOT NULL,
       day TEXT NOT NULL,
+      visitor TEXT NOT NULL,
       addr TEXT NOT NULL,
-      PRIMARY KEY (listing, visitor, day)
+      PRIMARY KEY (listing, day, visitor)
     );
-    CREATE INDEX IF NOT EXISTS plays_day ON plays (day, listing);
     CREATE INDEX IF NOT EXISTS plays_addr ON plays (addr, listing, day);
+    CREATE TABLE IF NOT EXISTS play_totals (listing TEXT PRIMARY KEY, n INTEGER NOT NULL);
   `)
   const q = {
     counts: db.prepare('SELECT listing, COUNT(*) AS n FROM votes GROUP BY listing'),
@@ -75,12 +76,17 @@ export function createVoteHandler(cfg: Config) {
     remove: db.prepare('DELETE FROM votes WHERE listing = ? AND visitor = ?'),
     sameAddr: db.prepare('SELECT COUNT(*) AS n FROM votes WHERE addr = ? AND listing = ? AND at > ?'),
     votesSince: db.prepare('SELECT listing, COUNT(*) AS n FROM votes WHERE at > ? GROUP BY listing'),
-    plays: db.prepare('SELECT listing, COUNT(*) AS n FROM plays GROUP BY listing'),
+    plays: db.prepare('SELECT listing, n FROM play_totals'),
+    bumpTotal: db.prepare('INSERT INTO play_totals (listing, n) VALUES (?, 1) ON CONFLICT (listing) DO UPDATE SET n = n + 1'),
+    prune: db.prepare('DELETE FROM plays WHERE day < ?'),
     playsSince: db.prepare('SELECT listing, COUNT(*) AS n FROM plays WHERE day >= ? GROUP BY listing'),
     playDays: db.prepare('SELECT day, COUNT(*) AS n FROM plays WHERE listing = ? AND day >= ? GROUP BY day'),
     addPlay: db.prepare('INSERT OR IGNORE INTO plays (listing, visitor, day, addr) VALUES (?, ?, ?, ?)'),
     samePlayAddr: db.prepare('SELECT COUNT(*) AS n FROM plays WHERE addr = ? AND listing = ? AND day = ?'),
   }
+
+  /** The last day old plays were deleted (once a day, on the first play of the day). */
+  let pruned = ''
 
   /** listing → n, from a GROUP BY listing query. */
   const tally = (rows: unknown[]) => Object.fromEntries((rows as { listing: string; n: number }[]).map((r) => [r.listing, Number(r.n)]))
@@ -196,7 +202,8 @@ export function createVoteHandler(cfg: Config) {
 
       const ip = addressOf(req)
       const addr = hashAddr(ip)
-      if (limited(addr)) return send(res, 429, { error: 'Lots of votes from your connection just now. Try again in a few minutes.' })
+      // Opens are already capped per address per listing per day; only votes spend the rate limit.
+      if (!isPlay && limited(addr)) return send(res, 429, { error: 'Lots of votes from your connection just now. Try again in a few minutes.' })
 
       let visitor = visitorOf(req)
       const fresh = visitor ? undefined : (visitor = randomBytes(16).toString('base64url'))
@@ -207,6 +214,11 @@ export function createVoteHandler(cfg: Config) {
         const day = dayOf(now())
         const sameAddr = Number((q.samePlayAddr.get(addr, id, day) as { n: number }).n)
         const counted = sameAddr < playsPerListing && Number(q.addPlay.run(id, visitor, day, addr).changes) > 0
+        if (counted) q.bumpTotal.run(id)
+        if (day !== pruned) {
+          q.prune.run(dayOf(now() - PLAY_DAYS * DAY))
+          pruned = day
+        }
         return send(res, 200, { ok: true, counted }, fresh)
       }
 

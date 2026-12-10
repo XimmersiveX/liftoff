@@ -35,7 +35,7 @@ export function ListingCard({ listing, wide = false, eager = false }: Props) {
         </div>
         <div className="card__text">
           <p className="card__tagline">{listing.tagline}</p>
-          {wantsHelp(listing) && listing.help && <HelpTag help={listing.help} />}
+          {wantsHelp(listing) && <HelpTag help={listing.help} />}
           <VoteNote id={listing.id} />
         </div>
         <p className="card__foot">

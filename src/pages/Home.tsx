@@ -240,9 +240,11 @@ function Toolbar({ at, asking }: { at: HomeRoute; asking: number }) {
 /** The most used tags, each a filter; the one in use is pressed, and pressing it again lets go. */
 function TagRow({ at, listings }: { at: HomeRoute; listings: Listing[] }) {
   const tags = useMemo(() => {
-    const top = tagCounts(listings).slice(0, TAGS_SHOWN)
+    const all = tagCounts(listings)
+    const top = all.slice(0, TAGS_SHOWN)
     // A tag followed from a listing's page is shown even when it isn't among the most used.
-    return at.tag && !top.some((t) => t.tag === at.tag) ? [{ tag: at.tag, count: listings.filter((l) => l.tags?.includes(at.tag!)).length }, ...top] : top
+    const current = at.tag && !top.some((t) => t.tag === at.tag) ? (all.find((t) => t.tag === at.tag) ?? { tag: at.tag, count: 0 }) : null
+    return current ? [current, ...top] : top
   }, [listings, at.tag])
   if (!tags.length) return null
   return (

@@ -1,8 +1,8 @@
 // The nightly re-check of one listing: has the repo moved on since the review, does the site answer,
 // and how many issues ask for help? A listing file is only rewritten when one of those changed.
 
-import { nowIso, type Listing } from '../../shared/listing.ts'
-import { fetchSite, gh } from './check.ts'
+import { ISSUE_COUNT_CAP, nowIso, type Listing } from '../../shared/listing.ts'
+import { fetchSite, gh, spdxOf } from './check.ts'
 
 export interface RecheckOptions {
   fetch?: typeof fetch
@@ -10,19 +10,17 @@ export interface RecheckOptions {
   now?: Date
 }
 
-/** Issue counts stop at one page; the site shows 100 as "100+". */
-export const MAX_COUNT = 100
 
-type RepoMeta = { has_issues: boolean; has_discussions?: boolean }
+type RepoMeta = { has_issues: boolean; has_discussions?: boolean; license: { spdx_id: string } | null }
 
-/** Open issues (not pull requests) with this label, up to MAX_COUNT; undefined when GitHub didn't say. */
+/** Open issues (not pull requests) with this label, up to ISSUE_COUNT_CAP; undefined when GitHub didn't say. */
 async function labelled(f: typeof fetch, token: string | undefined, repo: string, label: string): Promise<number | undefined> {
-  const res = await gh<{ pull_request?: unknown }[]>(f, token, `/repos/${repo}/issues?state=open&per_page=${MAX_COUNT}&labels=${encodeURIComponent(label)}`)
+  const res = await gh<{ pull_request?: unknown }[]>(f, token, `/repos/${repo}/issues?state=open&per_page=${ISSUE_COUNT_CAP}&labels=${encodeURIComponent(label)}`)
   return res.body ? res.body.filter((i) => !i.pull_request).length : undefined
 }
 
 /** What the re-check looks at, so "did anything change" is one comparison. */
-const WATCHED = ['latestCommit', 'siteUp', 'helpIssues', 'firstIssues', 'hasIssues', 'hasDiscussions'] as const
+const WATCHED = ['latestCommit', 'siteUp', 'helpIssues', 'firstIssues', 'hasIssues', 'hasDiscussions', 'license'] as const
 
 /**
  * The listing with what changed, or null when nothing changed or GitHub couldn't be asked (a bad
@@ -49,6 +47,10 @@ export async function recheckListing(l: Listing, opts: RecheckOptions = {}): Pro
       if (meta.body) {
         next.hasIssues = meta.body.has_issues
         next.hasDiscussions = meta.body.has_discussions ?? false
+        // The licence as GitHub reads it today, so one added after the review shows up.
+        const spdx = spdxOf(meta.body)
+        if (spdx) next.license = spdx
+        else delete next.license
       }
       // Counts only mean something on a repo that takes issues.
       if (next.hasIssues !== false) {

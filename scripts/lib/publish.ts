@@ -2,7 +2,7 @@
 // reviewed commit. Pure: the CLI does the reading and writing.
 
 import { LIMITS, validateListing, type Listing } from '../../shared/listing.ts'
-import type { CheckResult } from './check.ts'
+import { escapeHtml, type CheckResult } from './check.ts'
 import { slugify, type Details, type Submission } from './issue.ts'
 
 export interface Approval {
@@ -96,6 +96,19 @@ function assertValid(l: Listing): Listing {
   return l
 }
 
+/**
+ * Tags and help as they'll show: in the bot's comment for the reviewer and in the reply to the maker.
+ * Tags and kinds are already-checked words; the note is the maker's text, so it's escaped.
+ */
+export function helpLines(v: { tags?: string[]; help?: Listing['help'] }): string[] {
+  return [
+    `Tags: ${v.tags?.join(', ') || 'none'}`,
+    '',
+    v.help ? `Looking for help with ${v.help.kinds.join(', ')}:` : 'Not looking for help.',
+    ...(v.help ? ['', `<pre>${escapeHtml(v.help.note)}</pre>`] : []),
+  ]
+}
+
 export type Kind = 'new' | 'verify' | 'details'
 
 export function commitMessage(l: Listing, kind: Kind): string {
@@ -106,10 +119,7 @@ export function commitMessage(l: Listing, kind: Kind): string {
 /** The comment that tells the maker it's done. */
 export function publishedMessage(l: Listing, kind: Kind, siteUrl: string): string {
   const link = siteUrl ? `${siteUrl.replace(/\/+$/, '')}/app/${l.id}` : l.id
-  if (kind === 'details') {
-    const help = l.help ? `Looking for help with ${l.help.kinds.join(', ')}.` : 'Not looking for help.'
-    return ['<!-- liftoff-publication -->', `Updated: **${l.name}** ${link}`, '', `Tags: ${l.tags?.join(', ') || 'none'}. ${help}`, 'It shows on the site with the next deploy.'].join('\n')
-  }
+  if (kind === 'details') return ['<!-- liftoff-publication -->', `Updated: **${l.name}** ${link}`, '', ...helpLines(l), '', 'It shows on the site with the next deploy.'].join('\n')
   return [
     '<!-- liftoff-publication -->',
     `${kind === 'new' ? 'Published and verified' : 'Updated and verified'}: **${l.name}** ${link}`,

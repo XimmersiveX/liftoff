@@ -197,7 +197,7 @@ describe('details requests', () => {
     expect(isPlainApproval('/approve')).toBe(true)
     expect(isPlainApproval('/approved')).toBe(false)
     expect(commitMessage(listing, 'details')).toBe("Update star-garden's tags and help")
-    expect(publishedMessage(listing, 'details', '')).toContain('Looking for help with art, sound.')
+    expect(publishedMessage(listing, 'details', '')).toContain('Looking for help with art, sound:')
   })
 })
 

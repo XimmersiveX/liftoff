@@ -1,7 +1,7 @@
 // Loads the published listings (listings/*.json, bundled at build time) and orders them.
 // The site never calls GitHub: everything it shows about a listing is in its file.
 
-import { listingStatus, validateListing, type Listing } from '../../shared/listing.ts'
+import { listingStatus, validateListing, type Help, type Listing } from '../../shared/listing.ts'
 import { trendScore, type VoteSummary } from '../../shared/votes.ts'
 import { hashOf } from './format.ts'
 import type { CategoryFilter } from './router.ts'
@@ -52,7 +52,7 @@ export function justLanded(listings: Listing[], days = 14, now = Date.now()): Li
 }
 
 /** Is this listing's maker looking for people to build with? */
-export const wantsHelp = (l: Pick<Listing, 'help'>) => Boolean(l.help?.kinds.length)
+export const wantsHelp = <L extends Pick<Listing, 'help'>>(l: L): l is L & { help: Help } => Boolean(l.help?.kinds.length)
 
 export interface ShelfFilter {
   category: CategoryFilter

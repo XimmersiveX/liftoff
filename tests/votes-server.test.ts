@@ -54,6 +54,11 @@ describe('vote server', () => {
     expect(h.days.slice(-2)).toEqual([{ day: '2026-12-09', plays: 2 }, { day: '2026-12-10', plays: 1 }])
     t += 7 * 86_400_000
     expect((await a('GET', '/api/votes')).body.playsWeek).toEqual({})
+    t += 40 * 86_400_000
+    await visitor()('POST', '/api/plays/other') // the first open of a day clears rows past 30 days
+    const later = (await a('GET', '/api/votes')).body
+    expect(later.plays).toEqual({ demo: 3, other: 1 })
+    expect((await a('GET', '/api/plays/demo')).body.days.every((d: { plays: number }) => d.plays === 0)).toBe(true)
     expect((await a('GET', '/api/plays/nope')).status).toBe(404)
   })
 
@@ -64,6 +69,13 @@ describe('vote server', () => {
     expect((await visitor()('POST', '/api/plays/demo')).body.counted).toBe(false)
     expect((await visitor()('POST', '/api/plays/demo', { headers: { origin: 'https://evil.example' } })).status).toBe(403)
     expect((await visitor()('POST', '/api/votes/demo')).status).toBe(403)
+  })
+
+  it("doesn't spend the vote rate limit on opens", async () => {
+    const { visitor } = await start({ rateLimit: 1 })
+    const a = visitor()
+    for (let i = 0; i < 3; i++) await a('POST', '/api/plays/demo')
+    expect((await a('POST', '/api/votes/demo')).status).toBe(200)
   })
 
   it('refuses unknown listings and bad paths', async () => {

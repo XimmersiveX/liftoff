@@ -87,6 +87,9 @@ export const LIMITS = { name: 60, tagline: 120, description: 600, review: 1200, 
 export const TAG = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/
 export const MAX_TAGS = 5
 
+/** The re-check counts issues up to this many (one page); the site shows it as "100+". */
+export const ISSUE_COUNT_CAP = 100
+
 /** An ISO date-time to the second, as listing files store them. */
 export const nowIso = (d = new Date()) => d.toISOString().replace(/\.\d+Z$/, 'Z')
 

@@ -16,6 +16,7 @@ interface Repo {
   first?: number
   hasIssues?: boolean
   hasDiscussions?: boolean
+  license?: string
 }
 
 const issues = (n: number) => [...Array(n).keys()].map((i) => ({ number: i + 1 })).concat([{ number: 999, pull_request: {} } as never])
@@ -27,7 +28,7 @@ function fake(api: { status: number; sha?: string }, site: number | 'timeout', r
     if (url.includes('/commits/')) return json(api.sha ? { sha: api.sha } : {}, api.status)
     if (url.includes('labels=help%20wanted')) return json(issues(repo.help ?? 0))
     if (url.includes('labels=good%20first%20issue')) return json(issues(repo.first ?? 0))
-    if (url.startsWith('https://api.github.com/repos/')) return json({ has_issues: repo.hasIssues ?? true, has_discussions: repo.hasDiscussions ?? false })
+    if (url.startsWith('https://api.github.com/repos/')) return json({ has_issues: repo.hasIssues ?? true, has_discussions: repo.hasDiscussions ?? false, license: repo.license ? { spdx_id: repo.license } : null })
     if (site === 'timeout') throw new Error('timeout')
     return new Response('<html>', { status: site, headers: { 'content-type': 'text/html' } })
   }) as typeof fetch
@@ -53,6 +54,9 @@ describe('recheckListing', () => {
   it('counts help-wanted and good-first issues, leaving pull requests out', async () => {
     const r = await recheckListing(listing, { fetch: fake({ status: 200, sha: A }, 200, { help: 3, first: 1, hasDiscussions: true }), now })
     expect(r).toMatchObject({ helpIssues: 3, firstIssues: 1, hasDiscussions: true, latestCommit: A })
+  })
+  it('picks up a licence added after the review', async () => {
+    expect(await recheckListing(listing, { fetch: fake({ status: 200, sha: A }, 200, { help: 0, first: 0, license: 'MIT' }), now })).toMatchObject({ license: 'MIT' })
   })
   it('drops issue counts when the repo turns issues off', async () => {
     const r = await recheckListing(listing, { fetch: fake({ status: 200, sha: A }, 200, { hasIssues: false }), now })
