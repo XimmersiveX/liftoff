@@ -1,12 +1,26 @@
-// What liftoff is and isn't, what the three statuses mean, how to report a listing and how to get
-// one taken down.
+// What liftoff is and isn't, why everything on it is open source, what the three statuses mean, how
+// to report a listing and how to get one taken down.
 
 import { IconAlert, IconChanged, IconCheck } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
 import { OUT as out, REMOVE_URL, SOURCE_URL } from '../config.ts'
 
-const DOES = ['Links to small apps on their makers’ own sites', 'Has a person read each one at one commit', 'Checks nightly for new commits and dead links', 'Counts upvotes with one cookie and no login']
-const DOES_NOT = ['Host, embed or run anyone’s code', 'Audit, certify or guarantee anything', 'Endorse an app or its maker', 'Charge for a listing']
+const DOES = [
+  'Links to small apps on their makers’ own sites',
+  'Lists only apps whose code is public',
+  'Has a person read each one at one commit',
+  'Checks nightly for new commits and dead links',
+  'Shows which makers want help, and with what',
+  'Counts upvotes and opens with one cookie and no login',
+]
+const DOES_NOT = [
+  'Host, embed or run anyone’s code',
+  'Audit, certify or guarantee anything',
+  'Endorse an app or its maker',
+  'Have accounts, profiles or messages',
+  'Match people up, or promise a maker will reply',
+  'Charge for a listing',
+]
 
 
 export function About() {
@@ -17,7 +31,7 @@ export function About() {
           <div className="hero__text">
             <h1>What liftoff is, and what it isn’t.</h1>
             <div className="hero__side">
-              <p className="lead">Small apps on a shelf, each a link to its maker’s site.</p>
+              <p className="lead">Small open-source apps on a shelf, each a link to its maker’s site and its code. A place to find something to open, and someone to build with.</p>
             </div>
           </div>
         </div>
@@ -41,6 +55,53 @@ export function About() {
               ))}
             </ul>
           </div>
+        </div>
+      </section>
+
+      <section className="band-plain" aria-labelledby="open-h">
+        <div className="container rows-split">
+          <div className="rows-split__head">
+            <h2 id="open-h">Open source is the point</h2>
+            <p>Every listing’s code is public. You can open the app, and you can also see how it’s made and who made it.</p>
+          </div>
+          <dl className="rows">
+            <div>
+              <dt>Read the code</dt>
+              <dd>Each listing links to its repo and names its licence, as GitHub reads it. The licence says what you may do with the code; a repo without one is public to read, and no more than that.</dd>
+            </div>
+            <div>
+              <dt>Help build one</dt>
+              <dd>A maker can say they’re looking for help: code, art, sound, testing, design or writing, with a note in their own words. Those listings are marked “wants help”, and link to the repo’s starter issues when it has some.</dd>
+            </div>
+            <div>
+              <dt>Build alongside</dt>
+              <dd>Making something like an app you found here? Its page has an “I’m building something like this” link. It opens a new discussion or issue on the maker’s repo, with a hello you can rewrite before you post it.</dd>
+            </div>
+            <div>
+              <dt>It all happens on GitHub</dt>
+              <dd>liftoff has no accounts and carries no messages. You write from your own GitHub account, in public, and the maker answers there if they want to.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section className="band-plain" aria-labelledby="count-h">
+        <div className="container rows-split">
+          <h2 id="count-h">What the numbers are</h2>
+          <dl className="rows">
+            <div>
+              <dt>Votes</dt>
+              <dd>One per visitor per app. Tap again to take yours back.</dd>
+            </div>
+            <div>
+              <dt>Opens</dt>
+              <dd>How many times “Open the app” was pressed on its page, counted once per visitor per day. Not who pressed it, and not what they did next.</dd>
+            </div>
+            <div>
+              <dt>Trending</dt>
+              <dd>This week’s opens and votes. A vote counts for three opens.</dd>
+            </div>
+          </dl>
         </div>
       </section>
 
