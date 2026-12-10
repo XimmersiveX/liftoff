@@ -1,7 +1,7 @@
 // Talks to the vote server (contract in shared/votes.ts). Voting is a nice-to-have: if the server is
 // down, the showcase still works and the vote buttons say voting is paused.
 
-import type { VoteResult, VoteSummary } from '../../shared/votes.ts'
+import type { PlayHistory, VoteResult, VoteSummary } from '../../shared/votes.ts'
 
 export class VoteError extends Error {}
 
@@ -28,3 +28,20 @@ export const vote = (id: string, turnstile?: string) =>
   })
 
 export const unvote = (id: string) => call<VoteResult>(`/votes/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
+/**
+ * Someone pressed "Open the app". Fire and forget: sendBeacon survives the page going away, and a
+ * paused vote server just means the open isn't counted.
+ */
+export function play(id: string): void {
+  const url = `/api/plays/${encodeURIComponent(id)}`
+  try {
+    if (navigator.sendBeacon?.(url)) return
+  } catch {
+    // fall through to fetch
+  }
+  void fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(() => {})
+}
+
+/** Opens per day for one listing, for its page. */
+export const getPlays = (id: string) => call<PlayHistory>(`/plays/${encodeURIComponent(id)}`)

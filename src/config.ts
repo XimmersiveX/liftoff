@@ -24,3 +24,23 @@ export const compareUrl = (repo: string, from: string, to: string) => `https://g
 /** liftoff's own source, and the form a maker uses to take their listing down. */
 export const SOURCE_URL = `https://github.com/${LIFTOFF_REPO}`
 export const REMOVE_URL = `${issues}?template=remove.yml`
+
+/** Opens the "change my listing's help and tags" form for a listing. */
+export const detailsUrl = (id: string) => `${issues}?template=details.yml&listing=${encodeURIComponent(id)}`
+
+/** A repo's issues filtered to one label ("help wanted", "good first issue"). */
+export const labelUrl = (repo: string, label: string) => `${repoUrl(repo)}/issues?q=${encodeURIComponent(`is:issue is:open label:"${label}"`)}`
+
+/** The repo's contributing guide at the reviewed commit. */
+export const contributingUrl = (repo: string, commit: string, path: string) => `${repoUrl(repo)}/blob/${commit}/${path.split('/').map(encodeURIComponent).join('/')}`
+
+/**
+ * "I'm building something like this": a new Discussion when the repo has them, else a new issue,
+ * with a short opener the visitor can change before posting. Both open on GitHub; liftoff sends nothing.
+ */
+export function together(l: { repo: string; name: string; hasDiscussions?: boolean }, from = 'liftoff'): string {
+  const title = `Building something like ${l.name}`
+  const body = `Hi! I found ${l.name} on ${from}. I've been building something similar, and I'd like to compare notes or work on it together.\n\nWhat I'm building: `
+  const q = new URLSearchParams({ title, body })
+  return l.hasDiscussions ? `${repoUrl(l.repo)}/discussions/new?category=general&${q}` : `${repoUrl(l.repo)}/issues/new?${q}`
+}

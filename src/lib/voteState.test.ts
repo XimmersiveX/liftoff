@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { INITIAL_VOTES, nextVote, votesReducer, type VotesState } from './voteState.ts'
 
-const ready: VotesState = votesReducer(INITIAL_VOTES, { type: 'loaded', summary: { counts: { a: 5, b: 1 }, mine: ['b'] } })
+const ready: VotesState = votesReducer(INITIAL_VOTES, { type: 'loaded', summary: { counts: { a: 5, b: 1 }, mine: ['b'], plays: {}, playsWeek: {}, votesWeek: {} } })
 
 describe('votesReducer', () => {
   it('starts loading and becomes ready with the server’s counts', () => {

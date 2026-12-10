@@ -141,7 +141,7 @@ export function createVoteHandler(cfg: Config) {
         for (const row of q.counts.all() as { listing: string; n: number }[]) counts[row.listing] = Number(row.n)
         const visitor = visitorOf(req)
         const mine = visitor ? (q.mine.all(visitor) as { listing: string }[]).map((r) => r.listing) : []
-        return send(res, 200, { counts, mine } satisfies VoteSummary)
+        return send(res, 200, { counts, mine, plays: {}, playsWeek: {}, votesWeek: {} } satisfies VoteSummary)
       }
 
       const m = /^\/api\/votes\/([a-z0-9-]{1,40})$/.exec(url.pathname)

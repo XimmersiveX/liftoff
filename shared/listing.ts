@@ -5,6 +5,17 @@
 export const CATEGORIES = ['game', 'tool', 'toy', 'other'] as const
 export type Category = (typeof CATEGORIES)[number]
 
+/** Kinds of help a maker can ask for. */
+export const HELP_KINDS = ['code', 'art', 'sound', 'testing', 'design', 'writing'] as const
+export type HelpKind = (typeof HELP_KINDS)[number]
+
+/** A maker looking for people to build with. Absent when they aren't. */
+export interface Help {
+  kinds: HelpKind[]
+  /** What they need, in their words (reviewed like the rest of the listing). */
+  note: string
+}
+
 export interface Listing {
   /** Lowercase slug, also the file name and the vote key. */
   id: string
@@ -32,6 +43,14 @@ export interface Listing {
   preview?: string
   /** Number of the GitHub issue it came through. */
   issue?: number
+  /** Up to 5 lowercase tags ("puzzle", "pixel-art", "music"), for finding similar projects. */
+  tags?: string[]
+  /** Set when the maker is looking for help or contributors. */
+  help?: Help
+  /** SPDX id of the repo's licence as GitHub reads it ("MIT"), if it has one. */
+  license?: string
+  /** Path of the repo's contributing guide at verifiedCommit, if it has one. */
+  contributing?: string
   // Written by the nightly re-check (only when something changes):
   /** Newest commit on the default branch when last checked. */
   latestCommit?: string
@@ -39,6 +58,13 @@ export interface Listing {
   checkedAt?: string
   /** The live URL answered at the last re-check. */
   siteUp?: boolean
+  /** Open issues labelled "help wanted" at the last re-check. */
+  helpIssues?: number
+  /** Open issues labelled "good first issue" at the last re-check. */
+  firstIssues?: number
+  /** Whether the repo takes issues and has Discussions turned on (where "let's build it together" goes). */
+  hasIssues?: boolean
+  hasDiscussions?: boolean
 }
 
 /**
@@ -55,7 +81,11 @@ export function listingStatus(l: Listing): ListingStatus {
 }
 
 /** Longest allowed text per field, also checked when a submission comes in. */
-export const LIMITS = { name: 60, tagline: 120, description: 600, review: 1200 } as const
+export const LIMITS = { name: 60, tagline: 120, description: 600, review: 1200, helpNote: 280 } as const
+
+/** A tag: lowercase letters, digits and dashes. At most MAX_TAGS per listing. */
+export const TAG = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/
+export const MAX_TAGS = 5
 
 /** An ISO date-time to the second, as listing files store them. */
 export const nowIso = (d = new Date()) => d.toISOString().replace(/\.\d+Z$/, 'Z')
@@ -121,6 +151,20 @@ export function validateListing(x: unknown): string[] {
     else if (typeof l.repo === 'string' && !pagesOwnerMatches(l.url, l.repo)) errs.push("the github.io site doesn't belong to the repo's owner")
   }
   if (typeof l.preview === 'string' && !l.preview.startsWith('https://raw.githubusercontent.com/')) errs.push('preview must be a raw.githubusercontent.com URL')
+  if (l.tags !== undefined && (!Array.isArray(l.tags) || l.tags.length > MAX_TAGS || !l.tags.every((t) => typeof t === 'string' && TAG.test(t)))) {
+    errs.push(`tags must be up to ${MAX_TAGS} lowercase words (letters, digits, dashes)`)
+  }
+  if (l.help !== undefined) {
+    const h = l.help as Partial<Help> | null
+    if (!h || !Array.isArray(h.kinds) || !h.kinds.length || !h.kinds.every((k) => HELP_KINDS.includes(k))) errs.push(`help.kinds must be some of ${HELP_KINDS.join(', ')}`)
+    if (!h || typeof h.note !== 'string' || !h.note.trim()) errs.push('help.note is missing')
+    else if (h.note.length > LIMITS.helpNote) errs.push(`help.note is longer than ${LIMITS.helpNote} characters`)
+  }
+  str('license', 60, false)
+  str('contributing', 200, false)
+  for (const k of ['helpIssues', 'firstIssues']) {
+    if (l[k] !== undefined && !(Number.isInteger(l[k]) && (l[k] as number) >= 0)) errs.push(`${k} must be a whole number`)
+  }
   for (const k of ['verifiedAt', 'listedAt', 'checkedAt']) {
     if (typeof l[k] === 'string' && Number.isNaN(Date.parse(l[k] as string))) errs.push(`${k} is not a date`)
   }

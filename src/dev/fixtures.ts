@@ -52,7 +52,7 @@ export function fakeVotes(delay = 120): VoteApi {
   return {
     async getVotes(): Promise<VoteSummary> {
       await wait(delay)
-      return { counts: { ...tally }, mine: [...mine] }
+      return { counts: { ...tally }, mine: [...mine], plays: {}, playsWeek: {}, votesWeek: {} }
     },
     async vote(id) {
       await wait(Math.min(delay, 400))
