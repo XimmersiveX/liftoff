@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { HOME } from './router.ts'
 import { escapeHtml, pageTitle, sharePage, shareTags } from './sharePage.ts'
 
 const INDEX = `<head>
@@ -11,7 +12,7 @@ const INDEX = `<head>
 
 describe('pageTitle', () => {
   it('names each page', () => {
-    expect(pageTitle({ name: 'home', sort: 'popular', category: 'all' })).toContain('liftoff')
+    expect(pageTitle(HOME)).toContain('liftoff')
     expect(pageTitle({ name: 'listing', id: 'grid-garden' }, { name: 'Grid Garden' })).toBe('Grid Garden on liftoff')
     expect(pageTitle({ name: 'listing', id: 'gone' })).toBe('No listing here, liftoff')
     expect(pageTitle({ name: 'get-listed' })).toBe('Get listed on liftoff')

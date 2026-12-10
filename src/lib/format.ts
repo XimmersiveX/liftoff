@@ -1,6 +1,6 @@
 // How listing facts are worded on the page: commits, dates, counts, hosts.
 
-import { allowedHost, type Category, type Listing } from '../../shared/listing.ts'
+import { allowedHost, type Category, type HelpKind, type Listing } from '../../shared/listing.ts'
 
 const DAY = 86_400_000
 
@@ -38,6 +38,27 @@ export function formatCount(n: number): string {
 /** "1 vote", "128 votes". */
 export const voteWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'vote' : 'votes'}`
 
+/** "1 open", "1.2k opens": how often "Open the app" was pressed. Tools aren't played, so not "plays". */
+export const openWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'open' : 'opens'}`
+
+/** The re-check stops counting a repo's labelled issues at this many. */
+export const ISSUE_CAP = 100
+
+/** "3", or "100+" once the re-check stopped counting. */
+export const issueCount = (n: number) => (n >= ISSUE_CAP ? `${ISSUE_CAP}+` : String(Math.max(0, Math.floor(n))))
+
+/** "code", "art and sound", "code, art and testing": the kinds of help a maker asked for. */
+export function helpKinds(kinds: readonly HelpKind[]): string {
+  if (kinds.length < 3) return kinds.join(' and ')
+  return `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`
+}
+
+/** A repo's licence as GitHub reads it, or plain words when it found none it knows. */
+export function licenceName(spdx: string | undefined): string {
+  if (!spdx) return 'None found in the repo'
+  return spdx === 'NOASSERTION' ? 'One GitHub doesn’t recognise' : spdx
+}
+
 /** The live address as a person would read it aloud: no scheme, no trailing slash. */
 export function siteLabel(url: string): string {
   try {
@@ -62,6 +83,15 @@ const CATEGORY_MANY: Record<Category, string> = { game: 'Games', tool: 'Tools', 
 export const byline = (l: Pick<Listing, 'category' | 'maker'>) => `${CATEGORY_ONE[l.category]} by ${l.maker}`
 export const bylineLead = (c: Category) => `${CATEGORY_ONE[c]} by`
 export const categoryPlural = (c: Category) => CATEGORY_MANY[c]
+
+/** What the empty shelf says, for the filters that emptied it. */
+export function emptyShelf(f: { category: Category | 'all'; help: boolean; tag: string | null }): string {
+  const kind = f.category === 'all' ? 'apps' : f.category === 'other' ? 'other apps' : CATEGORY_MANY[f.category].toLowerCase()
+  if (f.tag && f.help) return `No ${kind} tagged “${f.tag}” are asking for help right now.`
+  if (f.tag) return `No ${kind} tagged “${f.tag}” yet.`
+  if (f.help) return `No ${kind} are asking for help right now.`
+  return f.category === 'other' ? 'Nothing else listed yet.' : `No ${kind} listed yet.`
+}
 
 /** A small, stable number from a string: picks a paper colour or a torn edge for a listing. */
 export function hashOf(s: string): number {

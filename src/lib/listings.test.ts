@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest'
+import type { Listing } from '../../shared/listing.ts'
+import { byNewest, byPopular, byTrending, filterListings, helpBoard, justLanded, pickRandom, similarTo, similarity, tagCounts, wantsHelp } from './listings.ts'
+
+const NOW = Date.parse('2026-12-09T12:00:00Z')
+const DAY = 86_400_000
+const SHA = 'a'.repeat(40)
+
+/** A made-up listing, `age` days old. */
+function make(id: string, over: Partial<Listing> & { age?: number } = {}): Listing {
+  const { age = 1, ...rest } = over
+  const at = new Date(NOW - age * DAY).toISOString()
+  return {
+    id,
+    name: id,
+    tagline: 'A line.',
+    description: 'A paragraph.',
+    category: 'game',
+    url: `https://example-maker.github.io/${id}/`,
+    repo: `example-maker/${id}`,
+    maker: 'example-maker',
+    verifiedCommit: SHA,
+    verifiedAt: at,
+    listedAt: at,
+    review: 'Pretend review.',
+    ...rest,
+  }
+}
+
+const ids = (ls: Listing[]) => ls.map((l) => l.id)
+const NO_WEEK = { playsWeek: {}, votesWeek: {} }
+
+describe('orders', () => {
+  const old = make('old', { age: 60 })
+  const mid = make('mid', { age: 10 })
+  const fresh = make('fresh', { age: 0 })
+
+  it('Popular: votes count most, but fade with age', () => {
+    expect(ids(byPopular([old, mid, fresh], { old: 10, mid: 10 }, NOW))).toEqual(['mid', 'fresh', 'old'])
+    expect(ids(byPopular([old, mid, fresh], { old: 500 }, NOW))).toEqual(['old', 'fresh', 'mid'])
+  })
+
+  it('New: newest first', () => {
+    expect(ids(byNewest([old, fresh, mid]))).toEqual(['fresh', 'mid', 'old'])
+    expect(ids(justLanded([old, fresh, mid], 14, NOW))).toEqual(['fresh', 'mid'])
+  })
+
+  it('Trending: this week’s opens and votes, a vote worth three opens', () => {
+    const week = { playsWeek: { old: 10, mid: 4 }, votesWeek: { mid: 3, fresh: 1 } }
+    // old: 10, mid: 4 + 9 = 13, fresh: 3
+    expect(ids(byTrending([fresh, old, mid], week, {}, NOW))).toEqual(['mid', 'old', 'fresh'])
+  })
+
+  it('Trending: ties, and a silent vote server, fall back to the Popular order', () => {
+    const counts = { old: 500 }
+    expect(ids(byTrending([old, mid, fresh], NO_WEEK, counts, NOW))).toEqual(ids(byPopular([old, mid, fresh], counts, NOW)))
+    expect(ids(byTrending([old, mid, fresh], { playsWeek: { mid: 2 }, votesWeek: {} }, counts, NOW))).toEqual(['mid', 'old', 'fresh'])
+  })
+
+  it('never changes the list it was given', () => {
+    const given = [old, mid, fresh]
+    byTrending(given, NO_WEEK, {}, NOW)
+    byPopular(given, {}, NOW)
+    byNewest(given)
+    expect(ids(given)).toEqual(['old', 'mid', 'fresh'])
+  })
+})
+
+describe('filterListings', () => {
+  const help = { kinds: ['art' as const], note: 'Draw me a fish.' }
+  const all = [
+    make('a', { category: 'game', tags: ['puzzle', 'grid'], help }),
+    make('b', { category: 'game', tags: ['puzzle'] }),
+    make('c', { category: 'tool', tags: ['grid'], help }),
+    make('d', { category: 'toy' }),
+  ]
+  const none = { category: 'all', help: false, tag: null } as const
+
+  it('leaves everything when nothing is set', () => {
+    expect(filterListings(all, none)).toHaveLength(4)
+  })
+
+  it('filters by kind, by tag and by wanting help', () => {
+    expect(ids(filterListings(all, { ...none, category: 'game' }))).toEqual(['a', 'b'])
+    expect(ids(filterListings(all, { ...none, tag: 'grid' }))).toEqual(['a', 'c'])
+    expect(ids(filterListings(all, { ...none, help: true }))).toEqual(['a', 'c'])
+  })
+
+  it('combines them: every part must match', () => {
+    expect(ids(filterListings(all, { category: 'game', help: true, tag: 'puzzle' }))).toEqual(['a'])
+    expect(ids(filterListings(all, { category: 'toy', help: true, tag: null }))).toEqual([])
+  })
+
+  it('does not count a help with no kinds as wanting help', () => {
+    expect(wantsHelp(make('x'))).toBe(false)
+    expect(wantsHelp(make('x', { help: { kinds: [], note: 'Nothing.' } }))).toBe(false)
+    expect(wantsHelp(make('x', { help }))).toBe(true)
+  })
+})
+
+describe('tagCounts', () => {
+  it('counts each tag once per listing, most used first, then by name', () => {
+    const all = [make('a', { tags: ['puzzle', 'grid', 'puzzle'] }), make('b', { tags: ['puzzle', 'calm'] }), make('c')]
+    expect(tagCounts(all)).toEqual([
+      { tag: 'puzzle', count: 2 },
+      { tag: 'calm', count: 1 },
+      { tag: 'grid', count: 1 },
+    ])
+  })
+})
+
+describe('similarTo', () => {
+  const me = make('me', { category: 'game', tags: ['puzzle', 'grid', 'short'] })
+  const twoTags = make('two-tags', { category: 'tool', tags: ['puzzle', 'grid'], age: 30 })
+  const tagAndKind = make('tag-and-kind', { category: 'game', tags: ['puzzle'], age: 20 })
+  const kindOld = make('kind-old', { category: 'game', age: 40 })
+  const kindNew = make('kind-new', { category: 'game', tags: ['space'], age: 2 })
+  const nothing = make('nothing', { category: 'toy', tags: ['calm'] })
+  const down = make('down', { category: 'game', tags: ['puzzle', 'grid', 'short'], siteUp: false })
+
+  it('scores a shared tag above a shared category', () => {
+    expect(similarity(me, twoTags)).toBe(4)
+    expect(similarity(me, tagAndKind)).toBe(3)
+    expect(similarity(me, kindOld)).toBe(1)
+    expect(similarity(me, nothing)).toBe(0)
+  })
+
+  it('puts the most shared tags first, then the same category, newest first among equals', () => {
+    expect(ids(similarTo(me, [kindOld, nothing, kindNew, tagAndKind, me, twoTags, down], 4))).toEqual(['two-tags', 'tag-and-kind', 'kind-new', 'kind-old'])
+  })
+
+  it('leaves out itself, a listing that is down, and anything with nothing in common', () => {
+    expect(similarTo(me, [me, down, nothing])).toEqual([])
+  })
+
+  it('stops at the number asked for', () => {
+    expect(similarTo(me, [kindOld, kindNew, tagAndKind, twoTags])).toHaveLength(3)
+  })
+})
+
+describe('helpBoard', () => {
+  const help = { kinds: ['code' as const], note: 'Help.' }
+  const asking = ['a', 'b', 'c', 'd', 'e'].map((id) => make(id, { help }))
+  const all = [...asking, make('quiet'), make('down', { help, siteUp: false })]
+
+  it('shows only makers who asked, whose site is up', () => {
+    const board = helpBoard(all, 10, NOW)
+    expect(ids(board).sort()).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('holds still through a day and reshuffles on another', () => {
+    expect(ids(helpBoard(all, 3, NOW))).toEqual(ids(helpBoard(all, 3, NOW + 3_600_000)))
+    const orders = new Set(Array.from({ length: 10 }, (_, i) => ids(helpBoard(all, 5, NOW + i * DAY)).join()))
+    expect(orders.size).toBeGreaterThan(1)
+  })
+
+  it('gives every maker a turn at the front over time', () => {
+    const first = new Set(Array.from({ length: 60 }, (_, i) => helpBoard(all, 1, NOW + i * DAY)[0].id))
+    expect([...first].sort()).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+})
+
+describe('pickRandom', () => {
+  const up = [make('a'), make('b'), make('c')]
+
+  it('picks across the whole list and never past its end', () => {
+    expect(pickRandom(up, () => 0)?.id).toBe('a')
+    expect(pickRandom(up, () => 0.5)?.id).toBe('b')
+    expect(pickRandom(up, () => 0.999)?.id).toBe('c')
+    expect(pickRandom(up, () => 1)?.id).toBe('c')
+  })
+
+  it('skips a listing that is down, unless every one is', () => {
+    const down = make('down', { siteUp: false })
+    expect(pickRandom([down, ...up], () => 0)?.id).toBe('a')
+    expect(pickRandom([down], () => 0)?.id).toBe('down')
+  })
+
+  it('has nothing to pick from an empty shelf', () => {
+    expect(pickRandom([])).toBeUndefined()
+  })
+})

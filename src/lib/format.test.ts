@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byline, categoryPlural, formatAgo, formatCount, formatDate, hashOf, hostName, shortSha, siteLabel, voteWord } from './format.ts'
+import { byline, categoryPlural, emptyShelf, helpKinds, issueCount, licenceName, openWord, formatAgo, formatCount, formatDate, hashOf, hostName, shortSha, siteLabel, voteWord } from './format.ts'
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 
@@ -64,5 +64,40 @@ describe('sites and makers', () => {
     expect(hashOf('hearthstead')).toBe(hashOf('hearthstead'))
     expect(hashOf('hearthstead')).not.toBe(hashOf('grid-garden'))
     expect(Number.isInteger(hashOf(''))).toBe(true)
+  })
+})
+
+describe('help, opens and licences', () => {
+  it('lists the kinds of help as a person would say them', () => {
+    expect(helpKinds(['code'])).toBe('code')
+    expect(helpKinds(['art', 'sound'])).toBe('art and sound')
+    expect(helpKinds(['code', 'art', 'testing'])).toBe('code, art and testing')
+    expect(helpKinds([])).toBe('')
+  })
+
+  it('counts opens in words', () => {
+    expect(openWord(1)).toBe('1 open')
+    expect(openWord(1284)).toBe('1.2k opens')
+  })
+
+  it('stops counting issues where the re-check does', () => {
+    expect(issueCount(3)).toBe('3')
+    expect(issueCount(99)).toBe('99')
+    expect(issueCount(100)).toBe('100+')
+    expect(issueCount(250)).toBe('100+')
+  })
+
+  it('names a licence, or says plainly that there is none', () => {
+    expect(licenceName('MIT')).toBe('MIT')
+    expect(licenceName(undefined)).toBe('None found in the repo')
+    expect(licenceName('NOASSERTION')).not.toContain('NOASSERTION')
+  })
+
+  it('words the empty shelf for the filters that emptied it', () => {
+    expect(emptyShelf({ category: 'game', help: false, tag: null })).toBe('No games listed yet.')
+    expect(emptyShelf({ category: 'other', help: false, tag: null })).toBe('Nothing else listed yet.')
+    expect(emptyShelf({ category: 'all', help: true, tag: null })).toBe('No apps are asking for help right now.')
+    expect(emptyShelf({ category: 'tool', help: false, tag: 'puzzle' })).toBe('No tools tagged “puzzle” yet.')
+    expect(emptyShelf({ category: 'toy', help: true, tag: 'calm' })).toBe('No toys tagged “calm” are asking for help right now.')
   })
 })

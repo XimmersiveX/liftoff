@@ -1,28 +1,32 @@
 // Votes for the whole page: one fetch on load, then a tap votes at once and the server confirms.
 // If the vote server can't be reached the showcase carries on and the buttons say voting is paused.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
-import type { VoteResult, VoteSummary } from '../../shared/votes.ts'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import type { PlayHistory, VoteResult, VoteSummary } from '../../shared/votes.ts'
 import { INITIAL_VOTES, nextVote, votesReducer, type VotesState } from './voteState.ts'
-import { VoteError, getVotes, unvote, vote } from './votes.ts'
+import { VoteError, getPlays, getVotes, play, unvote, vote } from './votes.ts'
 
-/** The three calls the page makes. The dev fixtures swap in a pretend one. */
+/** The calls the page makes. The dev fixtures swap in a pretend one. */
 export interface VoteApi {
   getVotes(): Promise<VoteSummary>
   vote(id: string): Promise<VoteResult>
   unvote(id: string): Promise<VoteResult>
+  /** Someone pressed "Open the app". Never waits, never fails. */
+  play(id: string): void
+  getPlays(id: string): Promise<PlayHistory>
 }
 
-export const REAL_VOTES: VoteApi = { getVotes, vote: (id) => vote(id), unvote }
+export const REAL_VOTES: VoteApi = { getVotes, vote: (id) => vote(id), unvote, play, getPlays }
 
 interface Votes {
   state: VotesState
   /** Vote for a listing, or take the vote back. */
   toggle(id: string): void
   clearError(id: string): void
+  api: Pick<VoteApi, 'play' | 'getPlays'>
 }
 
-const VotesContext = createContext<Votes>({ state: INITIAL_VOTES, toggle: () => {}, clearError: () => {} })
+const VotesContext = createContext<Votes>({ state: INITIAL_VOTES, toggle: () => {}, clearError: () => {}, api: { play: () => {}, getPlays: () => Promise.reject(new VoteError('No vote server.')) } })
 
 export function VotesProvider({ api, children }: { api: VoteApi; children: ReactNode }) {
   const [state, dispatch] = useReducer(votesReducer, INITIAL_VOTES)
@@ -65,8 +69,28 @@ export function VotesProvider({ api, children }: { api: VoteApi; children: React
   )
 
   const clearError = useCallback((id: string) => dispatch({ type: 'clear-error', id }), [])
-  const value = useMemo(() => ({ state, toggle, clearError }), [state, toggle, clearError])
+  const value = useMemo(() => ({ state, toggle, clearError, api }), [state, toggle, clearError, api])
   return <VotesContext value={value}>{children}</VotesContext>
 }
 
 export const useVotes = () => useContext(VotesContext)
+
+/**
+ * One listing's opens per day, for its page. Null while loading and when the server can't say:
+ * the chart is a nice-to-have and simply isn't drawn then.
+ */
+export function usePlayHistory(id: string): PlayHistory | null {
+  const { api } = useContext(VotesContext)
+  const [got, setGot] = useState<PlayHistory | null>(null)
+  useEffect(() => {
+    let gone = false
+    api.getPlays(id).then(
+      (h) => !gone && setGot(h),
+      () => {},
+    )
+    return () => {
+      gone = true
+    }
+  }, [api, id])
+  return got?.id === id ? got : null
+}

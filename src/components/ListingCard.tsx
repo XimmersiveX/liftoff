@@ -2,7 +2,10 @@
 // above that link so a tap on it votes instead.
 
 import type { Listing } from '../../shared/listing.ts'
-import { byline } from '../lib/format.ts'
+import { byline, openWord } from '../lib/format.ts'
+import { wantsHelp } from '../lib/listings.ts'
+import { useVotes } from '../lib/useVotes.tsx'
+import { HelpTag } from './Help.tsx'
 import { Link } from './Link.tsx'
 import { Preview } from './Preview.tsx'
 import { StatusBadge } from './StatusBadge.tsx'
@@ -16,6 +19,8 @@ interface Props {
 }
 
 export function ListingCard({ listing, wide = false, eager = false }: Props) {
+  const { state } = useVotes()
+  const opens = state.status === 'ready' ? (state.plays[listing.id] ?? 0) : 0
   return (
     <li className={wide ? 'card card--wide' : 'card'}>
       <Preview listing={listing} variant="card" eager={eager} />
@@ -30,10 +35,12 @@ export function ListingCard({ listing, wide = false, eager = false }: Props) {
         </div>
         <div className="card__text">
           <p className="card__tagline">{listing.tagline}</p>
+          {wantsHelp(listing) && listing.help && <HelpTag help={listing.help} />}
           <VoteNote id={listing.id} />
         </div>
         <p className="card__foot">
           <span className="card__by">{byline(listing)}</span>
+          {opens > 0 && <span className="card__opens num">{openWord(opens)}</span>}
           <StatusBadge listing={listing} />
         </p>
       </div>

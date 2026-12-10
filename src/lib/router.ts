@@ -1,25 +1,34 @@
 // A small router on the History API: four pages and a not-found. Production (Caddy) and the dev
 // server both fall back to index.html, so every path below loads the app.
 //
-//   /                     the showcase   (?sort=new, ?cat=game|tool|toy|other)
+//   /                     the showcase   (?sort=trending|new, ?cat=game|tool|toy|other, ?help=1, ?tag=puzzle)
 //   /app/<listing id>     one listing
 //   /get-listed           how to get listed
 //   /about                what liftoff is and isn't
 
 import { useSyncExternalStore } from 'react'
-import { CATEGORIES, ID, type Category } from '../../shared/listing.ts'
+import { CATEGORIES, ID, TAG, type Category } from '../../shared/listing.ts'
 
-export type Sort = 'popular' | 'new'
+export const SORTS = ['popular', 'trending', 'new'] as const
+export type Sort = (typeof SORTS)[number]
 export type CategoryFilter = Category | 'all'
 
 export type Route =
-  | { name: 'home'; sort: Sort; category: CategoryFilter }
+  | {
+      name: 'home'
+      sort: Sort
+      category: CategoryFilter
+      /** Only listings whose maker is looking for help. */
+      help: boolean
+      /** Only listings with this tag. */
+      tag: string | null
+    }
   | { name: 'listing'; id: string }
   | { name: 'get-listed' }
   | { name: 'about' }
   | { name: 'not-found' }
 
-export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all' }
+export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all', help: false, tag: null }
 
 const LISTING_PATH = new RegExp(`^/app/(${ID.source.slice(1, -1)})$`)
 
@@ -29,10 +38,14 @@ export function parseRoute(pathname: string, search = ''): Route {
   if (path === '/') {
     const q = new URLSearchParams(search)
     const cat = q.get('cat')
+    const sort = q.get('sort')
+    const tag = q.get('tag')?.toLowerCase() ?? ''
     return {
       name: 'home',
-      sort: q.get('sort') === 'new' ? 'new' : 'popular',
+      sort: SORTS.includes(sort as Sort) ? (sort as Sort) : 'popular',
       category: CATEGORIES.includes(cat as Category) ? (cat as Category) : 'all',
+      help: q.get('help') === '1',
+      tag: TAG.test(tag) ? tag : null,
     }
   }
   if (path === '/get-listed') return { name: 'get-listed' }
@@ -59,6 +72,8 @@ export function routeHref(route: Route, carry = devCarry): string {
   if (route.name === 'home') {
     if (route.sort !== 'popular') q.set('sort', route.sort)
     if (route.category !== 'all') q.set('cat', route.category)
+    if (route.help) q.set('help', '1')
+    if (route.tag) q.set('tag', route.tag)
   } else if (route.name === 'listing') path = `/app/${route.id}`
   else if (route.name === 'get-listed') path = '/get-listed'
   else if (route.name === 'about') path = '/about'
