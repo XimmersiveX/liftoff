@@ -45,7 +45,7 @@ case "${1:-}" in
     tar -czf - -C dist . | ssh "$DEPLOY_SSH" \
       "set -e; w=~/$PROXY/www; rm -rf \$w/$WWW.new; mkdir \$w/$WWW.new; tar -xzf - -C \$w/$WWW.new; rm -rf \$w/$WWW.old; [ ! -d \$w/$WWW ] || mv \$w/$WWW \$w/$WWW.old; mv \$w/$WWW.new \$w/$WWW; rm -rf \$w/$WWW.old"
 
-    ssh "$DEPLOY_SSH" "set -e; $compose up -d --force-recreate >/dev/null; $compose ps --format '{{.Name}} {{.Status}}'"
+    ssh "$DEPLOY_SSH" "set -e; $compose up -d --force-recreate --quiet-pull >/dev/null 2>&1; $compose ps --format '{{.Name}} {{.Status}}'"
     bash deploy/deploy.sh status
     ;;
   proxy)
@@ -84,7 +84,7 @@ http://$DEPLOY_HOSTNAME {
     ;;
   status)
     ssh "$DEPLOY_SSH" "$compose ps --format '{{.Name}} {{.Status}}'; echo \"revision \$(cat ~/$DIR/app/REVISION 2>/dev/null)\"; curl -fsS --retry 10 --retry-connrefused --retry-all-errors --retry-delay 1 -o /dev/null -w 'vote server answers: %{http_code}\n' http://127.0.0.1:$PORT/api/health"
-    ssh "$DEPLOY_SSH" "curl -sS -o /dev/null -w 'site answers: %{http_code}\n' -H 'Host: $DEPLOY_HOSTNAME' http://$DEPLOY_BIND/ || true"
+    ssh "$DEPLOY_SSH" "curl -fsS -H 'Host: $DEPLOY_HOSTNAME' http://$DEPLOY_BIND/ | grep -q '<div id=\"root\"' && echo 'site answers with liftoff' || echo 'site: no liftoff page at http://$DEPLOY_HOSTNAME (run proxy once?)'"
     ;;
   logs) ssh -t "$DEPLOY_SSH" "$compose logs -f --tail 100" ;;
   down) ssh "$DEPLOY_SSH" "$compose down" ;;
