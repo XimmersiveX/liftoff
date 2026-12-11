@@ -1,4 +1,4 @@
-// One listing, at an address its maker can share: the way out to the app, the vote, the maker's
+// One listing, at an address its maker can share: the way out to the app, its star, the maker's
 // own words, the review slip, then its code and how to build with its maker, and a few like it.
 
 import { useEffect, useMemo, useState } from 'react'
@@ -8,15 +8,14 @@ import { HelpTag, Tags } from '../components/Help.tsx'
 import { IconLink, IconOut } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
 import { ListingCard } from '../components/ListingCard.tsx'
-import { Plays } from '../components/Plays.tsx'
 import { PreviewView, usePreview } from '../components/Preview.tsx'
 import { ReviewSlip } from '../components/ReviewSlip.tsx'
-import { VoteButton, VoteNote } from '../components/VoteButton.tsx'
+import { RepoNumbers } from '../components/RepoNumbers.tsx'
+import { StarButton } from '../components/StarButton.tsx'
 import { bylineLead, formatDate, siteLabel } from '../lib/format.ts'
 import { similarTo, wantsHelp } from '../lib/listings.ts'
 import { HOME } from '../lib/router.ts'
 import { useListings } from '../lib/useListings.ts'
-import { useVotes } from '../lib/useVotes.tsx'
 import { OUT, profileUrl } from '../config.ts'
 import { listingTitle } from '../lib/sharePage.ts'
 
@@ -25,7 +24,6 @@ export function ListingPage({ listing }: { listing: Listing }) {
   const image = usePreview(listing)
   const { src } = image
   const all = useListings()
-  const { api } = useVotes()
   const similar = useMemo(() => similarTo(listing, all), [listing, all])
 
   return (
@@ -58,21 +56,20 @@ export function ListingPage({ listing }: { listing: Listing }) {
             </header>
 
             <div className="listing__act">
-              <a className="btn btn--primary btn--big" href={listing.url} {...OUT} onClick={() => api.play(listing.id)} onAuxClick={(e) => e.button === 1 && api.play(listing.id)}>
+              <a className="btn btn--primary btn--big" href={listing.url} {...OUT}>
                 Open the app
                 <IconOut />
               </a>
-              <div className="listing__votes">
-                <VoteButton id={listing.id} name={listing.name} variant="page" />
+              <div className="listing__stars">
+                <StarButton listing={listing} variant="page" />
                 <ShareButton listing={listing} />
               </div>
-              <VoteNote id={listing.id} />
               <p className="listing__where">
                 {down ? 'This address didn’t answer at our last check: ' : 'Opens '}
                 <b>{siteLabel(listing.url)}</b>
                 {down ? '.' : ' in a new tab.'} It runs on the maker’s site, not on liftoff.
               </p>
-              <Plays id={listing.id} />
+              <RepoNumbers listing={listing} />
             </div>
 
             <section className="listing__about" aria-labelledby="about-h">

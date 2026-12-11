@@ -13,7 +13,7 @@ import { byline, categoryPlural, emptyShelf, formatAgo, helpKinds } from '../lib
 import { byNewest, byPopular, byTrending, filterListings, helpBoard, justLanded, pickRandom, tagCounts, wantsHelp } from '../lib/listings.ts'
 import { HOME, navigate, routeHref, type Route, type Sort } from '../lib/router.ts'
 import { useListings } from '../lib/useListings.ts'
-import { useVotes } from '../lib/useVotes.tsx'
+import { useStats } from '../lib/useStats.ts'
 
 type HomeRoute = Extract<Route, { name: 'home' }>
 
@@ -28,16 +28,15 @@ const TAGS_SHOWN = 10
 
 export function Home({ route }: { route: HomeRoute }) {
   const listings = useListings()
-  const { state } = useVotes()
-  const { rankCounts, playsWeek, votesWeek } = state
+  const { repos } = useStats()
   const { category, help, tag } = route
 
   const shown = useMemo(() => {
     const left = filterListings(listings, { category, help, tag })
     if (route.sort === 'new') return byNewest(left)
-    if (route.sort === 'trending') return byTrending(left, { playsWeek, votesWeek }, rankCounts)
-    return byPopular(left, rankCounts)
-  }, [listings, category, help, tag, route.sort, rankCounts, playsWeek, votesWeek])
+    if (route.sort === 'trending') return byTrending(left, repos)
+    return byPopular(left, repos)
+  }, [listings, category, help, tag, route.sort, repos])
 
   const landed = useMemo(() => (listings.length >= SLIP_FROM ? justLanded(listings).slice(0, 3) : []), [listings])
   const asking = useMemo(() => listings.filter(wantsHelp).length, [listings])

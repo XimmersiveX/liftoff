@@ -1,6 +1,7 @@
 {
   "name": "liftoff",
   "private": true,
+  "license": "MIT",
   "version": "0.2.0",
   "type": "module",
   "scripts": {
@@ -8,7 +9,6 @@
     "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && vite build",
     "preview": "vite preview",
     "test": "vitest run --exclude '.claude/**'",
-    "votes": "node server/votes.ts",
     "listing": "node scripts/listing.ts"
   },
   "dependencies": {

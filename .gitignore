@@ -3,6 +3,5 @@ CLAUDE.local.md
 scratch
 node_modules
 dist
-server/data
 .claude/worktrees
-deploy/deploy.env
+generated/

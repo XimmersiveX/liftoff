@@ -1,0 +1,55 @@
+# Builds the site and puts it on GitHub Pages: on a push to main that changes the site, after a
+# listing is published (a commit made by a workflow starts no push workflow, hence workflow_run), and
+# every three hours so the GitHub stars on the site stay fresh (that also picks up the nightly re-check).
+name: Pages
+on:
+  push:
+    branches: [main]
+    paths: [src/**, shared/**, listings/**, public/**, scripts/**, index.html, vite.config.ts, package.json, package-lock.json, .github/workflows/pages.yml]
+  workflow_run:
+    workflows: [Listing publish]
+    types: [completed]
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: npm ci
+      # Stars, stars this week, forks and last push for every listing, baked into the build.
+      - run: node scripts/listing.ts stats
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

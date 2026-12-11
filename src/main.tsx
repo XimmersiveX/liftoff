@@ -7,10 +7,11 @@ import type { Listing } from '../shared/listing.ts'
 import { App } from './App.tsx'
 import { LISTINGS } from './lib/listings.ts'
 import { keepDevQuery } from './lib/router.ts'
-import { REAL_VOTES, type VoteApi } from './lib/useVotes.tsx'
+import { STATS } from './lib/useStats.ts'
+import type { StatsFile } from '../shared/stats.ts'
 
 let listings: Listing[] = LISTINGS
-let votes: VoteApi = REAL_VOTES
+let stats: StatsFile = STATS
 
 // Dev only: ?fixtures fills the shelf with pretend listings (see src/dev/fixtures.ts). The build
 // drops this branch, and the fixtures with it.
@@ -19,14 +20,14 @@ if (import.meta.env.DEV) {
   if (mode !== null) {
     keepDevQuery(window.location.search)
     const { fixtureSetup } = await import('./dev/fixtures.ts')
-    const setup = fixtureSetup(mode, LISTINGS)
+    const setup = fixtureSetup(mode, LISTINGS, STATS)
     listings = setup.listings
-    votes = setup.votes ?? REAL_VOTES
+    stats = setup.stats
   }
 }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App listings={listings} votes={votes} />
+    <App listings={listings} stats={stats} />
   </StrictMode>,
 )

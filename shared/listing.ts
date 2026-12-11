@@ -1,4 +1,4 @@
-// The listing contract, shared by the site, the GitHub Action scripts and the vote server.
+// The listing contract, shared by the site and the GitHub Action scripts.
 // A listing is one JSON file in listings/<id>.json, written by the publish script after a person
 // approved it. It is pinned to the commit that was reviewed.
 
@@ -17,7 +17,7 @@ export interface Help {
 }
 
 export interface Listing {
-  /** Lowercase slug, also the file name and the vote key. */
+  /** Lowercase slug, also the file name and the key for its GitHub numbers. */
   id: string
   name: string
   /** One line, in the maker's words. */

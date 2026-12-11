@@ -6,5 +6,5 @@
     "moduleResolution": "NodeNext",
     "types": ["node"]
   },
-  "include": ["shared", "scripts", "server", "tests"]
+  "include": ["shared", "scripts", "tests"]
 }

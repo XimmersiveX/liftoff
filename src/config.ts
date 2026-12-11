@@ -1,5 +1,4 @@
 // Where liftoff's own GitHub repo lives: submissions, updates and reports are issues there.
-// The repo doesn't exist yet; this is the planned name.
 export const LIFTOFF_REPO = 'XimmersiveX/liftoff'
 
 const issues = `https://github.com/${LIFTOFF_REPO}/issues/new`

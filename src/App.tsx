@@ -7,13 +7,14 @@ import { Link } from './components/Link.tsx'
 import { pageTitle } from './lib/sharePage.ts'
 import { HOME, useRoute } from './lib/router.ts'
 import { ListingsContext } from './lib/useListings.ts'
-import { VotesProvider, type VoteApi } from './lib/useVotes.tsx'
+import { StatsContext } from './lib/useStats.ts'
+import type { StatsFile } from '../shared/stats.ts'
 import { About } from './pages/About.tsx'
 import { GetListed } from './pages/GetListed.tsx'
 import { Home } from './pages/Home.tsx'
 import { ListingPage } from './pages/ListingPage.tsx'
 
-export function App({ listings, votes }: { listings: Listing[]; votes: VoteApi }) {
+export function App({ listings, stats }: { listings: Listing[]; stats: StatsFile }) {
   const route = useRoute()
   const listing = route.name === 'listing' ? listings.find((l) => l.id === route.id) : undefined
 
@@ -31,7 +32,7 @@ export function App({ listings, votes }: { listings: Listing[]; votes: VoteApi }
 
   return (
     <ListingsContext value={listings}>
-      <VotesProvider api={votes}>
+      <StatsContext value={stats}>
         <a className="skip" href="#main">
           Skip to content
         </a>
@@ -40,7 +41,7 @@ export function App({ listings, votes }: { listings: Listing[]; votes: VoteApi }
           <Fence key={route.name === 'listing' ? route.id : route.name}>{page}</Fence>
         </main>
         <Footer />
-      </VotesProvider>
+      </StatsContext>
     </ListingsContext>
   )
 }

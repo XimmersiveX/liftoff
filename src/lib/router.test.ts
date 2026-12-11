@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HOME, isLocalClick, parseRoute, routeHref } from './router.ts'
+import { HOME, isLocalClick, parseRoute, routeHref, stripBase } from './router.ts'
 
 describe('parseRoute', () => {
   it('reads the showcase and its filters', () => {
@@ -80,5 +80,21 @@ describe('isLocalClick', () => {
     expect(isLocalClick({ ...plain, button: 1 })).toBe(false)
     expect(isLocalClick(plain, '_blank')).toBe(false)
     expect(isLocalClick({ ...plain, defaultPrevented: true })).toBe(false)
+  })
+})
+
+describe('the base path', () => {
+  it('puts the base in front of every address', () => {
+    expect(routeHref({ name: 'about' }, '', '/liftoff')).toBe('/liftoff/about')
+    expect(routeHref(HOME, '', '/liftoff')).toBe('/liftoff/')
+    expect(routeHref({ ...HOME, sort: 'new' }, '', '/liftoff')).toBe('/liftoff/?sort=new')
+  })
+
+  it('takes it off again', () => {
+    expect(stripBase('/liftoff/app/demo', '/liftoff')).toBe('/app/demo')
+    expect(stripBase('/liftoff', '/liftoff')).toBe('/')
+    expect(stripBase('/liftoff/', '/liftoff')).toBe('/')
+    expect(stripBase('/liftoffish', '/liftoff')).toBe('/liftoffish')
+    expect(stripBase('/about', '')).toBe('/about')
   })
 })

@@ -191,8 +191,8 @@ export function spdxOf(meta: { license?: { spdx_id: string } | null }): string |
   return id && id !== 'NOASSERTION' ? id : undefined
 }
 
-export async function gh<T>(f: typeof fetch, token: string | undefined, path: string): Promise<{ status: number; body: T | null }> {
-  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': USER_AGENT }
+export async function gh<T>(f: typeof fetch, token: string | undefined, path: string, extra: Record<string, string> = {}): Promise<{ status: number; body: T | null }> {
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': USER_AGENT, ...extra }
   if (token) headers.Authorization = `Bearer ${token}`
   let res: Response
   try {

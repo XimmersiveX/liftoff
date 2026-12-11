@@ -1,5 +1,6 @@
-// A small router on the History API: four pages and a not-found. Production (Caddy) and the dev
-// server both fall back to index.html, so every path below loads the app.
+// A small router on the History API: four pages and a not-found. The paths below sit under the
+// site's base ("/liftoff/" on GitHub Pages, "/" on the dev server). The build writes an index.html
+// for each page and a 404.html, so every path below loads the app on GitHub Pages too.
 //
 //   /                     the showcase   (?sort=trending|new, ?cat=game|tool|toy|other, ?help=1, ?tag=puzzle)
 //   /app/<listing id>     one listing
@@ -29,6 +30,16 @@ export type Route =
   | { name: 'not-found' }
 
 export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all', help: false, tag: null }
+
+/** The site's base path without its last slash: "" on the dev server, "/liftoff" on GitHub Pages. */
+export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
+
+/** A path on this site without the base in front ("/liftoff/about" → "/about"). */
+export function stripBase(pathname: string, base = BASE): string {
+  if (!base) return pathname
+  if (pathname === base) return '/'
+  return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : pathname
+}
 
 const LISTING_PATH = new RegExp(`^/app/(${ID.source.slice(1, -1)})$`)
 
@@ -66,7 +77,7 @@ export const keepDevQuery = (search: string) => {
  * The address of a page. Of `carry` (a query string), only the dev-only `fixtures` switch is kept;
  * everything else is dropped.
  */
-export function routeHref(route: Route, carry = devCarry): string {
+export function routeHref(route: Route, carry = devCarry, base = BASE): string {
   const q = new URLSearchParams()
   let path = '/'
   if (route.name === 'home') {
@@ -81,7 +92,7 @@ export function routeHref(route: Route, carry = devCarry): string {
   if (fixtures !== null) q.set('fixtures', fixtures)
   // "fixtures=" reads worse than "fixtures" and means the same.
   const query = q.toString().replace(/=(?=&|$)/g, '')
-  return query ? `${path}?${query}` : path
+  return base + (query ? `${path}?${query}` : path)
 }
 
 /** Should a click on this link be handled here, or left to the browser (new tab, other site)? */
@@ -103,7 +114,7 @@ function subscribe(l: () => void): () => void {
   }
 }
 
-const snapshot = () => window.location.pathname + window.location.search
+const snapshot = () => stripBase(window.location.pathname) + window.location.search
 
 /** Go to an address on this site without reloading. A new page starts at its top. */
 export function navigate(href: string): void {

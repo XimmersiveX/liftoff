@@ -1,8 +1,9 @@
 // Loads the published listings (listings/*.json, bundled at build time) and orders them.
-// The site never calls GitHub: everything it shows about a listing is in its file.
+// The site never calls GitHub: what it shows is in the listing's file, plus the stars and forks the
+// build asked GitHub for (shared/stats.ts).
 
 import { listingStatus, validateListing, type Help, type Listing } from '../../shared/listing.ts'
-import { trendScore, type VoteSummary } from '../../shared/votes.ts'
+import type { Stats } from '../../shared/stats.ts'
 import { hashOf } from './format.ts'
 import type { CategoryFilter } from './router.ts'
 
@@ -21,24 +22,26 @@ export const LISTINGS: Listing[] = Object.entries(files).flatMap(([path, l]) => 
 const DAY = 86_400_000
 
 /**
- * "Popular" order: votes count most, but a listing's score fades with age so new things get a turn
- * and the top isn't frozen forever (Snapback dropped off Omarchy's newest-first page within a day).
+ * "Popular" order: GitHub stars count most, but a listing's score fades with its age on liftoff so new
+ * things get a turn and the top isn't frozen forever (Snapback dropped off Omarchy's newest-first
+ * page within a day).
  */
-export function byPopular(listings: Listing[], counts: Record<string, number>, now = Date.now()): Listing[] {
+export function byPopular(listings: Listing[], stats: Stats, now = Date.now()): Listing[] {
   const score = (l: Listing) => {
     const ageDays = Math.max(0, (now - Date.parse(l.listedAt)) / DAY)
-    return ((counts[l.id] ?? 0) + 1) / Math.pow(ageDays / 7 + 1, 1.2)
+    return ((stats[l.id]?.stars ?? 0) + 1) / Math.pow(ageDays / 7 + 1, 1.2)
   }
   return [...listings].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name))
 }
 
 /**
- * "Trending" order: what people opened and voted for this week (trendScore). Listings level on
- * that, and all of them when the vote server has nothing to say, fall back to the Popular order.
+ * "Trending" order: the most GitHub stars gained in the last 7 days. Listings level on that, and all
+ * of them when GitHub had nothing to say, fall back to the Popular order.
  */
-export function byTrending(listings: Listing[], week: Pick<VoteSummary, 'playsWeek' | 'votesWeek'>, counts: Record<string, number>, now = Date.now()): Listing[] {
+export function byTrending(listings: Listing[], stats: Stats, now = Date.now()): Listing[] {
+  const week = (l: Listing) => stats[l.id]?.starsWeek ?? 0
   // Array.sort is stable, so ties keep their Popular order.
-  return byPopular(listings, counts, now).sort((a, b) => trendScore(b.id, week) - trendScore(a.id, week))
+  return byPopular(listings, stats, now).sort((a, b) => week(b) - week(a))
 }
 
 /** Newest first. */
@@ -94,7 +97,7 @@ export function similarTo(listing: Listing, all: Listing[], n = 3): Listing[] {
 }
 
 /**
- * The makers shown on the home page's "looking for help" board. Votes don't decide it: the order
+ * The makers shown on the home page's "looking for help" board. Stars don't decide it: the order
  * is reshuffled each UTC day, so every maker who asks gets a turn at the front.
  */
 export function helpBoard(listings: Listing[], n = 3, now = Date.now()): Listing[] {

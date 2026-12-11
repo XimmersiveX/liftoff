@@ -35,11 +35,11 @@ export function formatCount(n: number): string {
   return n < 1_000_000 ? short(n / 1000, 'k') : short(n / 1_000_000, 'm')
 }
 
-/** "1 vote", "128 votes". */
-export const voteWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'vote' : 'votes'}`
+/** "1 star", "1.2k stars": a repo's GitHub stars, which are liftoff's votes. */
+export const starWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'star' : 'stars'}`
 
-/** "1 open", "1.2k opens": how often "Open the app" was pressed. Tools aren't played, so not "plays". */
-export const openWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'open' : 'opens'}`
+/** "1 fork", "128 forks". */
+export const forkWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'fork' : 'forks'}`
 
 /** The re-check stops counting a repo's labelled issues at this many. */
 

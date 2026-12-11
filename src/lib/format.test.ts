@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byline, categoryPlural, emptyShelf, helpKinds, issueCount, licenceName, openWord, formatAgo, formatCount, formatDate, hashOf, hostName, shortSha, siteLabel, voteWord } from './format.ts'
+import { byline, categoryPlural, emptyShelf, helpKinds, issueCount, licenceName, forkWord, formatAgo, formatCount, formatDate, hashOf, hostName, shortSha, siteLabel, starWord } from './format.ts'
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 
@@ -35,10 +35,10 @@ describe('counts', () => {
     expect(formatCount(-3)).toBe('0')
   })
 
-  it('says vote or votes', () => {
-    expect(voteWord(1)).toBe('1 vote')
-    expect(voteWord(0)).toBe('0 votes')
-    expect(voteWord(1284)).toBe('1.2k votes')
+  it('says star or stars', () => {
+    expect(starWord(1)).toBe('1 star')
+    expect(starWord(0)).toBe('0 stars')
+    expect(starWord(1284)).toBe('1.2k stars')
   })
 })
 
@@ -67,7 +67,7 @@ describe('sites and makers', () => {
   })
 })
 
-describe('help, opens and licences', () => {
+describe('help, stars, forks and licences', () => {
   it('lists the kinds of help as a person would say them', () => {
     expect(helpKinds(['code'])).toBe('code')
     expect(helpKinds(['art', 'sound'])).toBe('art and sound')
@@ -75,9 +75,9 @@ describe('help, opens and licences', () => {
     expect(helpKinds([])).toBe('')
   })
 
-  it('counts opens in words', () => {
-    expect(openWord(1)).toBe('1 open')
-    expect(openWord(1284)).toBe('1.2k opens')
+  it('counts forks in words', () => {
+    expect(forkWord(1)).toBe('1 fork')
+    expect(forkWord(1284)).toBe('1.2k forks')
   })
 
   it('stops counting issues where the re-check does', () => {

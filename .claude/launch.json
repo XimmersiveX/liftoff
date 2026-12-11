@@ -15,13 +15,13 @@
       "port": 5173
     },
     {
-      "name": "liftoff-votes",
-      "runtimeExecutable": "npm",
+      "name": "liftoff-pages",
+      "runtimeExecutable": "bash",
       "runtimeArgs": [
-        "run",
-        "votes"
+        "-c",
+        "BASE_PATH=/liftoff/ npx vite build >/dev/null && BASE_PATH=/liftoff/ npx vite preview --port 4173 --strictPort"
       ],
-      "port": 8787
+      "port": 4173
     }
   ]
 }

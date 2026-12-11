@@ -11,13 +11,13 @@ const DOES = [
   'Has a person read each one at one commit',
   'Checks nightly for new commits and dead links',
   'Shows which makers want help, and with what',
-  'Counts upvotes and opens with one cookie and no login',
+  'Uses GitHub stars as its votes, and keeps no counts of its own',
 ]
 const DOES_NOT = [
   'Host, embed or run anyone’s code',
   'Audit, certify or guarantee anything',
   'Endorse an app or its maker',
-  'Have accounts, profiles or messages',
+  'Have accounts, profiles or messages, or set cookies',
   'Match people up, or promise a maker will reply',
   'Charge for a listing',
 ]
@@ -90,16 +90,20 @@ export function About() {
           <h2 id="count-h">What the numbers are</h2>
           <dl className="rows">
             <div>
-              <dt>Votes</dt>
-              <dd>One per visitor per app. Tap again to take yours back.</dd>
+              <dt>Stars</dt>
+              <dd>The votes. Each app’s star count is its repo’s stars on GitHub, so voting is starring the repo there, with your GitHub account. It also helps the maker on GitHub.</dd>
             </div>
             <div>
-              <dt>Opens</dt>
-              <dd>How many times “Open the app” was pressed on its page, counted once per visitor per day. Not who pressed it, and not what they did next.</dd>
+              <dt>Popular</dt>
+              <dd>Stars, with newer listings given a head start so the top isn’t frozen.</dd>
             </div>
             <div>
               <dt>Trending</dt>
-              <dd>This week’s opens and votes. A vote counts for three opens.</dd>
+              <dd>The most stars gained in the last seven days.</dd>
+            </div>
+            <div>
+              <dt>How fresh</dt>
+              <dd>The site asks GitHub for the numbers every few hours. liftoff counts nothing itself: no visits, no clicks, no cookies.</dd>
             </div>
           </dl>
         </div>

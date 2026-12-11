@@ -9,8 +9,9 @@ import { sharePage } from './src/lib/sharePage.ts'
 /**
  * Writes dist/app/<id>/index.html for every listing: the same page as index.html, with the
  * listing's own title, line and picture in its tags, so a pasted link unfurls as the app and not as
- * "liftoff". Serve it with `try_files {path} {path}/index.html /index.html`; with the plain
- * index.html fallback everything still works, the link just unfurls as the site.
+ * "liftoff". Also an index.html for each other page and a 404.html, because GitHub Pages serves
+ * files and has no fallback of its own: an address it has no file for gets 404.html, which is the
+ * app, and the app says plainly that nothing is there.
  */
 function sharePages(): Plugin {
   return {
@@ -21,6 +22,8 @@ function sharePages(): Plugin {
       const index = bundle['index.html']
       if (!index || index.type !== 'asset') return
       const html = String(index.source)
+      for (const page of ['get-listed', 'about']) this.emitFile({ type: 'asset', fileName: `${page}/index.html`, source: html })
+      this.emitFile({ type: 'asset', fileName: '404.html', source: html })
       const dir = join(dirname(fileURLToPath(import.meta.url)), 'listings')
       for (const file of readdirSync(dir)) {
         if (!file.endsWith('.json')) continue
@@ -37,8 +40,8 @@ function sharePages(): Plugin {
   }
 }
 
-// /api goes to the vote server (server/), as Caddy does in production.
+// BASE_PATH is where the site lives: "/liftoff/" on GitHub Pages (the Pages workflow sets it), "/" here.
 export default defineConfig({
+  base: (process.env.BASE_PATH ?? '').replace(/\/*$/, '/'),
   plugins: [react(), sharePages()],
-  server: { proxy: { '/api': 'http://127.0.0.1:8787' } },
 })

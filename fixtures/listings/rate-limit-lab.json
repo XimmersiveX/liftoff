@@ -1,8 +1,8 @@
 {
   "id": "rate-limit-lab",
   "name": "Rate Limit Lab",
-  "tagline": "A listing whose votes always fail, to see the error message.",
-  "description": "Voting for this pretend listing always fails, so the page can show what a visitor sees when the vote server says no.",
+  "tagline": "A listing GitHub never gives numbers for, to see how that looks.",
+  "description": "The build never gets stars or forks for this pretend listing, so the page can show what a visitor sees when GitHub did not answer.",
   "category": "other",
   "url": "https://example-maker.github.io/rate-limit-lab/",
   "repo": "example-maker/rate-limit-lab",

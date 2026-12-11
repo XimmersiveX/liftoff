@@ -5,30 +5,42 @@
 //   node scripts/listing.ts publish --body-file issue.md --comment-file approve.md --issue N --maker LOGIN
 //                                   --out reply.md --message-file commit.txt
 //   node scripts/listing.ts recheck
+//   node scripts/listing.ts stats   [--out generated/stats.json]   (stars and forks for the site build)
 //
 // GITHUB_TOKEN is used when set; SITE_URL makes links in the publish reply. The logic lives in
 // scripts/lib/ (tested); this file only reads and writes.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { nowIso, validateListing, type Listing } from '../shared/listing.ts'
 import { CHECK_MARKER, checkListing, escapeHtml, formProblemMarkdown, pool, toMarkdown } from './lib/check.ts'
 import { LABELS, isDetailsForm, parseIssueForm, readDetails, readSubmission, type Details, type Submission } from './lib/issue.ts'
 import { type Kind, commitMessage, helpLines, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from './lib/publish.ts'
 import { recheckListing } from './lib/recheck.ts'
+import { collectStats } from './lib/stats.ts'
+import type { StatsFile } from '../shared/stats.ts'
 
 const LISTINGS_DIR = join(import.meta.dirname, '..', 'listings')
 const token = process.env.GITHUB_TOKEN || undefined
 
-function readListings(): Map<string, Listing> {
+/**
+ * Every listing file by id. A broken file throws, unless `skipBroken` (the stats for the site build,
+ * which skips a broken file as the site does, so one can't stop every deploy).
+ */
+function readListings({ skipBroken = false } = {}): Map<string, Listing> {
   const out = new Map<string, Listing>()
   for (const f of readdirSync(LISTINGS_DIR).filter((f) => f.endsWith('.json'))) {
-    const l = JSON.parse(readFileSync(join(LISTINGS_DIR, f), 'utf8')) as Listing
-    const errs = validateListing(l)
-    if (errs.length) throw new Error(`listings/${f}: ${errs.join('; ')}`)
-    if (`${l.id}.json` !== f) throw new Error(`listings/${f}: id "${l.id}" doesn't match the file name`)
-    out.set(l.id, l)
+    try {
+      const l = JSON.parse(readFileSync(join(LISTINGS_DIR, f), 'utf8')) as Listing
+      const errs = validateListing(l)
+      if (errs.length) throw new Error(`listings/${f}: ${errs.join('; ')}`)
+      if (`${l.id}.json` !== f) throw new Error(`listings/${f}: id "${l.id}" doesn't match the file name`)
+      out.set(l.id, l)
+    } catch (e) {
+      if (!skipBroken) throw e
+      console.warn(`Skipped ${e instanceof SyntaxError ? `listings/${f}: not JSON` : (e as Error).message}`)
+    }
   }
   return out
 }
@@ -155,6 +167,19 @@ async function recheck() {
   if (!changed.length) console.log('No changes.')
 }
 
+async function stats(a: Args) {
+  const listings = [...readListings({ skipBroken: true }).values()]
+  const file: StatsFile = { at: nowIso(), repos: await collectStats(listings, { token }) }
+  // The site reads this exact path (src/lib/useStats.ts).
+  const out = a.out ?? join(import.meta.dirname, '..', 'generated', 'stats.json')
+  mkdirSync(dirname(out), { recursive: true })
+  emit(JSON.stringify(file, null, 2), out)
+  const missed = listings.filter((l) => !file.repos[l.id]).map((l) => l.id)
+  console.log(`Stats for ${Object.keys(file.repos).length} of ${listings.length} listings${missed.length ? ` (GitHub didn't answer for ${missed.join(', ')})` : ''}.`)
+  const noWeek = listings.filter((l) => file.repos[l.id] && file.repos[l.id].starsWeek === undefined).map((l) => l.id)
+  if (noWeek.length) console.warn(`GitHub's star history didn't answer for ${noWeek.join(', ')}: they show no stars this week.`)
+}
+
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(
@@ -163,10 +188,10 @@ const { positionals, values } = parseArgs({
 })
 type Args = Record<string, string | undefined>
 
-const commands: Record<string, (a: Args) => Promise<void>> = { check, publish, recheck }
+const commands: Record<string, (a: Args) => Promise<void>> = { check, publish, recheck, stats }
 const run = commands[positionals[0] ?? '']
 if (!run) {
-  console.error('Usage: node scripts/listing.ts check|publish|recheck [options] (see the top of this file)')
+  console.error('Usage: node scripts/listing.ts check|publish|recheck|stats [options] (see the top of this file)')
   process.exit(2)
 }
 try {

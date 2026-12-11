@@ -28,16 +28,17 @@ function make(id: string, over: Partial<Listing> & { age?: number } = {}): Listi
 }
 
 const ids = (ls: Listing[]) => ls.map((l) => l.id)
-const NO_WEEK = { playsWeek: {}, votesWeek: {} }
 
 describe('orders', () => {
   const old = make('old', { age: 60 })
   const mid = make('mid', { age: 10 })
   const fresh = make('fresh', { age: 0 })
 
-  it('Popular: votes count most, but fade with age', () => {
-    expect(ids(byPopular([old, mid, fresh], { old: 10, mid: 10 }, NOW))).toEqual(['mid', 'fresh', 'old'])
-    expect(ids(byPopular([old, mid, fresh], { old: 500 }, NOW))).toEqual(['old', 'fresh', 'mid'])
+  const stars = (n: Record<string, [number, number?]>) => Object.fromEntries(Object.entries(n).map(([id, [all, week = 0]]) => [id, { stars: all, starsWeek: week, forks: 0 }]))
+
+  it('Popular: stars count most, but fade with age', () => {
+    expect(ids(byPopular([old, mid, fresh], stars({ old: [10], mid: [10] }), NOW))).toEqual(['mid', 'fresh', 'old'])
+    expect(ids(byPopular([old, mid, fresh], stars({ old: [500] }), NOW))).toEqual(['old', 'fresh', 'mid'])
   })
 
   it('New: newest first', () => {
@@ -45,21 +46,20 @@ describe('orders', () => {
     expect(ids(justLanded([old, fresh, mid], 14, NOW))).toEqual(['fresh', 'mid'])
   })
 
-  it('Trending: this week’s opens and votes, a vote worth three opens', () => {
-    const week = { playsWeek: { old: 10, mid: 4 }, votesWeek: { mid: 3, fresh: 1 } }
-    // old: 10, mid: 4 + 9 = 13, fresh: 3
-    expect(ids(byTrending([fresh, old, mid], week, {}, NOW))).toEqual(['mid', 'old', 'fresh'])
+  it('Trending: the most stars gained this week', () => {
+    expect(ids(byTrending([fresh, old, mid], stars({ old: [900, 10], mid: [20, 13], fresh: [3, 3] }), NOW))).toEqual(['mid', 'old', 'fresh'])
   })
 
-  it('Trending: ties, and a silent vote server, fall back to the Popular order', () => {
-    const counts = { old: 500 }
-    expect(ids(byTrending([old, mid, fresh], NO_WEEK, counts, NOW))).toEqual(ids(byPopular([old, mid, fresh], counts, NOW)))
-    expect(ids(byTrending([old, mid, fresh], { playsWeek: { mid: 2 }, votesWeek: {} }, counts, NOW))).toEqual(['mid', 'old', 'fresh'])
+  it('Trending: ties, and no numbers from GitHub, fall back to the Popular order', () => {
+    const all = stars({ old: [500] })
+    expect(ids(byTrending([old, mid, fresh], all, NOW))).toEqual(ids(byPopular([old, mid, fresh], all, NOW)))
+    expect(ids(byTrending([old, mid, fresh], {}, NOW))).toEqual(ids(byPopular([old, mid, fresh], {}, NOW)))
+    expect(ids(byTrending([old, mid, fresh], { ...all, ...stars({ mid: [2, 2] }) }, NOW))).toEqual(['mid', 'old', 'fresh'])
   })
 
   it('never changes the list it was given', () => {
     const given = [old, mid, fresh]
-    byTrending(given, NO_WEEK, {}, NOW)
+    byTrending(given, {}, NOW)
     byPopular(given, {}, NOW)
     byNewest(given)
     expect(ids(given)).toEqual(['old', 'mid', 'fresh'])
