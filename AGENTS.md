@@ -38,6 +38,9 @@ the developer you're working for can override anything here.
   The look lives in `src/styles/` (`tokens.css` first); fonts are self-hosted from `@fontsource-variable`.
 - The build also writes `dist/app/<id>/index.html` per listing so a pasted link unfurls with the app's
   own name and picture. Serve `dist/` with `try_files {path} {path}/index.html /index.html` (Caddy).
+- `deploy/`: puts a copy on a home server's network only (`bash deploy/deploy.sh ship`, then `proxy`
+  once): the site as files behind a shared Caddy, the vote server in a container. Settings in the
+  git-ignored `deploy/deploy.env`.
 - `scripts/listing.ts`: the bot's command line (`check`, `publish`, `recheck`); logic in `scripts/lib/`.
 - `server/`: the vote server (Node's built-in http and SQLite, no dependencies). It also counts
   "Open the app" presses (once per visitor per listing per day) for play counts and Trending.
