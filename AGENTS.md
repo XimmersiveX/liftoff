@@ -33,7 +33,7 @@ the developer you're working for can override anything here.
 ## Where things are
 
 - `listings/*.json`: one file per published listing. Written by the publish bot and the nightly
-  re-check, not by hand (the sample listing is the exception until launch).
+  re-check, not by hand. `.gitkeep` keeps the folder when there are none.
 - `shared/`: code used by the site and the scripts. `listing.ts` is the listing contract (type,
   validation, allowed hosts, status); `stats.ts` the GitHub numbers baked into the build.
 - `src/`: the site (Vite + React, no router or UI library). `src/lib/router.ts` is the small History-API
