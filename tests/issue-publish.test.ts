@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { CheckResult } from '../scripts/lib/check.ts'
 import { HELP_KINDS } from '../shared/listing.ts'
 import { LABELS, isDetailsForm, normaliseRepo, parseIssueForm, parseTags, readDetails, readSubmission, slugify, ticked } from '../scripts/lib/issue.ts'
-import { commitMessage, freeId, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from '../scripts/lib/publish.ts'
+import { Refusal, commitMessage, freeId, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from '../scripts/lib/publish.ts'
 
 const BODY = `### App name
 
@@ -77,7 +79,7 @@ describe('publishing', () => {
   it('refuses a failed check', () => {
     const s = readSubmission(BODY)
     if (!s.ok) throw new Error('bad fixture')
-    expect(() => newListing(s.value, { ...check, outcome: 'fail' }, approval, new Set())).toThrow()
+    expect(() => newListing(s.value, { ...check, outcome: 'fail' }, approval, new Set())).toThrow(Refusal)
   })
   it('re-verifies to a new commit and keeps the listing date', () => {
     const s = readSubmission(BODY)
@@ -101,6 +103,17 @@ describe('approvals', () => {
     expect(parseApproval('/approve 0937f6f')).toHaveProperty('error')
     expect(parseApproval('/approve 0937f6')).toHaveProperty('error')
     expect(parseApproval('/approved 0937f6f ok')).toHaveProperty('error')
+  })
+  it('turns down an approval without a note quietly: the reply says why, the run succeeds, nothing to commit', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'liftoff-publish-'))
+    writeFileSync(join(dir, 'body.md'), BODY)
+    writeFileSync(join(dir, 'comment.md'), '/approve 0937f6f')
+    const args = ['scripts/listing.ts', 'publish', '--body-file', join(dir, 'body.md'), '--comment-file', join(dir, 'comment.md'),
+      '--issue', '7', '--maker', 'example-maker', '--out', join(dir, 'reply.md'), '--message-file', join(dir, 'message.txt')]
+    // Throws if the command exits non-zero, which is what made GitHub report a failed run.
+    execFileSync(process.execPath, args, { cwd: join(import.meta.dirname, '..'), stdio: 'pipe' })
+    expect(readFileSync(join(dir, 'reply.md'), 'utf8')).toContain('Not published: Add a review note')
+    expect(existsSync(join(dir, 'message.txt'))).toBe(false)
   })
   it('writes the commit message and the reply', () => {
     const s = readSubmission(BODY)

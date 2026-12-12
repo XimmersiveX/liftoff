@@ -5,6 +5,13 @@ import { LIMITS, validateListing, type Listing } from '../../shared/listing.ts'
 import { escapeHtml, type CheckResult } from './check.ts'
 import { slugify, type Details, type Submission } from './issue.ts'
 
+/**
+ * A request turned down for a reason the bot's reply explains (no note, the check fails at that commit,
+ * someone else's listing...). The publish run ends normally after replying, so GitHub doesn't report
+ * a failed run and email the maintainer; anything else that goes wrong is a real failure.
+ */
+export class Refusal extends Error {}
+
 export interface Approval {
   /** The reviewer's note, from their /approve comment. */
   review: string
@@ -40,7 +47,7 @@ export function freeId(name: string, taken: Set<string>): string {
 
 /** The fields an approval sets, the same for a new listing and a re-verified one. */
 function verifiedFields(check: CheckResult, approval: Approval): Partial<Listing> {
-  if (check.outcome === 'fail') throw new Error('The check fails at this commit, so it cannot be published.')
+  if (check.outcome === 'fail') throw new Refusal('The check fails at this commit, so it cannot be published.')
   return {
     verifiedCommit: check.commit,
     verifiedAt: approval.at,
@@ -92,7 +99,7 @@ export const isPlainApproval = (comment: string) => /^\/approve\b/i.test(comment
 
 function assertValid(l: Listing): Listing {
   const errs = validateListing(l)
-  if (errs.length) throw new Error(`The listing would be invalid: ${errs.join('; ')}`)
+  if (errs.length) throw new Refusal(`The listing would be invalid: ${errs.join('; ')}`)
   return l
 }
 

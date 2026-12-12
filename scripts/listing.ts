@@ -16,7 +16,7 @@ import { parseArgs } from 'node:util'
 import { nowIso, validateListing, type Listing } from '../shared/listing.ts'
 import { CHECK_MARKER, checkListing, escapeHtml, formProblemMarkdown, pool, toMarkdown } from './lib/check.ts'
 import { LABELS, isDetailsForm, parseIssueForm, readDetails, readSubmission, type Details, type Submission } from './lib/issue.ts'
-import { type Kind, commitMessage, helpLines, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from './lib/publish.ts'
+import { type Kind, Refusal, commitMessage, helpLines, isPlainApproval, newListing, parseApproval, publishedMessage, reverified, withDetails } from './lib/publish.ts'
 import { recheckListing } from './lib/recheck.ts'
 import { collectStats } from './lib/stats.ts'
 import type { StatsFile } from '../shared/stats.ts'
@@ -116,17 +116,17 @@ async function publish(a: Args) {
   try {
     const comment = readFileSync(commentFile, 'utf8')
     const t = target(readFileSync(bodyFile, 'utf8'))
-    if ('errors' in t) throw new Error(t.errors.join(' '))
+    if ('errors' in t) throw new Refusal(t.errors.join(' '))
     if (t.kind !== 'new' && t.listing.maker.toLowerCase() !== maker.toLowerCase()) {
-      throw new Error(`Only ${t.listing.maker}, who listed it, can ask for this.`)
+      throw new Refusal(`Only ${t.listing.maker}, who listed it, can ask for this.`)
     }
     if (t.kind === 'details') {
-      if (!isPlainApproval(comment)) throw new Error('Approve with `/approve`.')
+      if (!isPlainApproval(comment)) throw new Refusal('Approve with `/approve`.')
       const listing = withDetails(t.listing, t.details)
       return finishPublish(listing, 'details', out, messageFile)
     }
     const approval = parseApproval(comment)
-    if ('error' in approval) throw new Error(approval.error)
+    if ('error' in approval) throw new Refusal(approval.error)
 
     // Check again at exactly the commit the maintainer named, so what's published is what was reviewed.
     const { repo, url } = repoAndUrl(t)
@@ -137,12 +137,14 @@ async function publish(a: Args) {
     else {
       const existing = readListings()
       const same = [...existing.values()].find((l) => l.repo.toLowerCase() === result.repo.toLowerCase() && l.url === t.sub.url)
-      if (same) throw new Error(`This app is already listed as "${same.id}". Use the verify form for updates.`)
+      if (same) throw new Refusal(`This app is already listed as "${same.id}". Use the verify form for updates.`)
       listing = newListing(t.sub, result, meta, new Set(existing.keys()))
     }
     finishPublish(listing, t.kind, out, messageFile)
   } catch (e) {
     emit(`Not published: ${escapeHtml((e as Error).message)}`, out)
+    // Turned down with the reason in the reply: no message file, so the workflow comments and stops.
+    if (e instanceof Refusal) return console.log(`Not published: ${(e as Error).message}`)
     throw e
   }
 }

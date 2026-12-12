@@ -1,7 +1,9 @@
 # A maintainer approves with "/approve <commit> <review note>", naming the commit they reviewed
 # (a details request, which changes no code, is approved with a plain "/approve").
 # scripts/listing.ts publish re-checks exactly that commit, writes the listing and the reply; this
-# workflow only commits, comments and closes. Issue and comment text reach the script as files.
+# workflow only commits, comments and closes. Issue and comment text reach the script as files. A request
+# turned down (no note, the check fails...) gets the reason as a comment and ends as a success, so GitHub
+# sends no failure email; only real errors fail the run.
 name: Listing publish
 on:
   issue_comment:
@@ -43,6 +45,11 @@ jobs:
             --issue "$ISSUE" --maker "$MAKER" --out "$RUNNER_TEMP/reply.md" --message-file "$RUNNER_TEMP/message.txt"
       - name: Commit it
         run: |
+          # Turned down (no note, the check fails at that commit...): the script wrote only the reply.
+          if [ ! -s "$RUNNER_TEMP/message.txt" ]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/reply.md"
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add listings
