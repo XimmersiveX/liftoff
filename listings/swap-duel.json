@@ -1,0 +1,27 @@
+{
+  "id": "swap-duel",
+  "name": "Swap Duel",
+  "tagline": "A sparkling match-3 for phones: 72 levels, Endless, and Race, Scramble or Take Turns against the computer.",
+  "description": "A match-3 made to be played against someone. Swap gems, chain cascades into rockets, bombs, propellers and prism orbs, and clear six worlds of levels, each with its own twist. Then take on the computer in three two-player games: Take Turns on one board, Race on boards of your own, or Scramble on one board at once. Plays on a phone, installs as an app, and works offline.",
+  "category": "game",
+  "url": "https://ximmersivex.github.io/swap-duel/",
+  "repo": "XimmersiveX/swap-duel",
+  "maker": "XimmersiveX",
+  "listedAt": "2026-12-12T01:01:16Z",
+  "tags": [
+    "match-3",
+    "puzzle",
+    "multiplayer",
+    "pwa"
+  ],
+  "verifiedCommit": "4e0a64924b415b3bf2df492ea0028db9f3ffae7c",
+  "verifiedAt": "2026-12-12T01:01:16Z",
+  "review": "Reviewed by the maintainer: plays on its own with no server and no tracking; the service worker only keeps the game for offline play.",
+  "issue": 3,
+  "latestCommit": "4e0a64924b415b3bf2df492ea0028db9f3ffae7c",
+  "checkedAt": "2026-12-12T01:01:16Z",
+  "siteUp": true,
+  "license": "MIT",
+  "contributing": "CONTRIBUTING.md",
+  "preview": "https://raw.githubusercontent.com/XimmersiveX/swap-duel/4e0a64924b415b3bf2df492ea0028db9f3ffae7c/images/og-image.jpg"
+}
