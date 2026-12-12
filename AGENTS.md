@@ -38,7 +38,7 @@ the developer you're working for can override anything here.
   validation, allowed hosts, status); `stats.ts` the GitHub numbers baked into the build.
 - `src/`: the site (Vite + React, no router or UI library). `src/lib/router.ts` is the small History-API
   router (`/`, `/app/<id>`, `/get-listed`, `/about`, all under the base path), `src/lib/listings.ts`
-  loads and orders listings (Popular and Trending by stars), `src/lib/useStats.ts` holds the GitHub
+  loads, orders and searches listings (Popular and Trending by stars, Active by the last push), `src/lib/useStats.ts` holds the GitHub
   numbers, `src/config.ts` has the GitHub links.
   The look lives in `src/styles/` (`tokens.css` first); fonts are self-hosted from `@fontsource-variable`.
 - The build also writes `dist/app/<id>/index.html` per listing so a pasted link unfurls with the app's

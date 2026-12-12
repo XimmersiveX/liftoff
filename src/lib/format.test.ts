@@ -94,10 +94,13 @@ describe('help, stars, forks and licences', () => {
   })
 
   it('words the empty shelf for the filters that emptied it', () => {
-    expect(emptyShelf({ category: 'game', help: false, tag: null })).toBe('No games listed yet.')
-    expect(emptyShelf({ category: 'other', help: false, tag: null })).toBe('Nothing else listed yet.')
-    expect(emptyShelf({ category: 'all', help: true, tag: null })).toBe('No apps are asking for help right now.')
-    expect(emptyShelf({ category: 'tool', help: false, tag: 'puzzle' })).toBe('No tools tagged “puzzle” yet.')
-    expect(emptyShelf({ category: 'toy', help: true, tag: 'calm' })).toBe('No toys tagged “calm” are asking for help right now.')
+    expect(emptyShelf({ category: 'game', help: false, tags: [], q: '' })).toBe('No games listed yet.')
+    expect(emptyShelf({ category: 'other', help: false, tags: [], q: '' })).toBe('Nothing else listed yet.')
+    expect(emptyShelf({ category: 'all', help: true, tags: [], q: '' })).toBe('No apps are asking for help right now.')
+    expect(emptyShelf({ category: 'tool', help: false, tags: ['puzzle'], q: '' })).toBe('No tools tagged “puzzle” yet.')
+    expect(emptyShelf({ category: 'toy', help: true, tags: ['calm'], q: '' })).toBe('No toys tagged “calm” are asking for help right now.')
+    expect(emptyShelf({ category: 'all', help: false, tags: ['puzzle', 'multiplayer'], q: '' })).toBe('No apps tagged “puzzle” and “multiplayer” yet.')
+    expect(emptyShelf({ category: 'game', help: false, tags: ['puzzle'], q: ' chess ' })).toBe('No games tagged “puzzle” match “chess”.')
+    expect(emptyShelf({ category: 'all', help: true, tags: [], q: 'chess' })).toBe('No apps match “chess” and are asking for help.')
   })
 })

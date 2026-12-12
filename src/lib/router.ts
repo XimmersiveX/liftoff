@@ -2,15 +2,19 @@
 // site's base ("/liftoff/" on GitHub Pages, "/" on the dev server). The build writes an index.html
 // for each page and a 404.html, so every path below loads the app on GitHub Pages too.
 //
-//   /                     the showcase   (?sort=trending|new, ?cat=game|tool|toy|other, ?help=1, ?tag=puzzle)
+//   /                     the showcase   (?sort=trending|active|new, ?cat=game|tool|toy|other, ?help=1,
+//                                         ?tag=puzzle&tag=multiplayer, ?q=words to search for)
 //   /app/<listing id>     one listing
 //   /get-listed           how to get listed
 //   /about                what liftoff is and isn't
 
-import { useSyncExternalStore } from 'react'
-import { CATEGORIES, ID, TAG, type Category } from '../../shared/listing.ts'
+import { useMemo, useSyncExternalStore } from 'react'
+import { CATEGORIES, ID, MAX_TAGS, TAG, type Category } from '../../shared/listing.ts'
 
-export const SORTS = ['popular', 'trending', 'new'] as const
+/** The longest search the address keeps. */
+export const MAX_QUERY = 80
+
+export const SORTS = ['popular', 'trending', 'active', 'new'] as const
 export type Sort = (typeof SORTS)[number]
 export type CategoryFilter = Category | 'all'
 
@@ -21,15 +25,17 @@ export type Route =
       category: CategoryFilter
       /** Only listings whose maker is looking for help. */
       help: boolean
-      /** Only listings with this tag. */
-      tag: string | null
+      /** Only listings with every one of these tags (at most MAX_TAGS). */
+      tags: readonly string[]
+      /** Only listings matching these words, as typed into the search box. */
+      q: string
     }
   | { name: 'listing'; id: string }
   | { name: 'get-listed' }
   | { name: 'about' }
   | { name: 'not-found' }
 
-export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all', help: false, tag: null }
+export const HOME: Extract<Route, { name: 'home' }> = { name: 'home', sort: 'popular', category: 'all', help: false, tags: [], q: '' }
 
 /** The site's base path without its last slash: "" on the dev server, "/liftoff" on GitHub Pages. */
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -50,13 +56,15 @@ export function parseRoute(pathname: string, search = ''): Route {
     const q = new URLSearchParams(search)
     const cat = q.get('cat')
     const sort = q.get('sort')
-    const tag = q.get('tag')?.toLowerCase() ?? ''
+    // ?tag=a&tag=b, in any case, since tags are stored lowercase; each once.
+    const tags = [...new Set(q.getAll('tag').map((t) => t.toLowerCase()))].filter((t) => TAG.test(t)).slice(0, MAX_TAGS)
     return {
       name: 'home',
       sort: SORTS.includes(sort as Sort) ? (sort as Sort) : 'popular',
       category: CATEGORIES.includes(cat as Category) ? (cat as Category) : 'all',
       help: q.get('help') === '1',
-      tag: TAG.test(tag) ? tag : null,
+      tags,
+      q: (q.get('q') ?? '').slice(0, MAX_QUERY),
     }
   }
   if (path === '/get-listed') return { name: 'get-listed' }
@@ -84,7 +92,8 @@ export function routeHref(route: Route, carry = devCarry, base = BASE): string {
     if (route.sort !== 'popular') q.set('sort', route.sort)
     if (route.category !== 'all') q.set('cat', route.category)
     if (route.help) q.set('help', '1')
-    if (route.tag) q.set('tag', route.tag)
+    for (const t of route.tags) q.append('tag', t)
+    if (route.q.trim()) q.set('q', route.q)
   } else if (route.name === 'listing') path = `/app/${route.id}`
   else if (route.name === 'get-listed') path = '/get-listed'
   else if (route.name === 'about') path = '/about'
@@ -116,10 +125,14 @@ function subscribe(l: () => void): () => void {
 
 const snapshot = () => stripBase(window.location.pathname) + window.location.search
 
-/** Go to an address on this site without reloading. A new page starts at its top. */
-export function navigate(href: string): void {
+/**
+ * Go to an address on this site without reloading. A new page starts at its top. `replace` changes
+ * the address without a new step in history (typing in the search box).
+ */
+export function navigate(href: string, { replace = false } = {}): void {
   const before = window.location.pathname
-  window.history.pushState(null, '', href)
+  if (replace) window.history.replaceState(null, '', href)
+  else window.history.pushState(null, '', href)
   emit()
   if (window.location.pathname !== before) {
     window.scrollTo(0, 0)
@@ -131,6 +144,9 @@ export function navigate(href: string): void {
 /** The current route. */
 export function useRoute(): Route {
   const at = useSyncExternalStore(subscribe, snapshot)
-  const cut = at.indexOf('?')
-  return cut < 0 ? parseRoute(at) : parseRoute(at.slice(0, cut), at.slice(cut))
+  // Parsed once per address, so the route (and its tags list) stays the same object between renders.
+  return useMemo(() => {
+    const cut = at.indexOf('?')
+    return cut < 0 ? parseRoute(at) : parseRoute(at.slice(0, cut), at.slice(cut))
+  }, [at])
 }

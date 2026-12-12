@@ -1,8 +1,9 @@
 // One listing on the shelf. The whole card leads to the listing's own page; the star link sits
 // above that link so a tap on it goes to the repo on GitHub instead.
 
+import { memo } from 'react'
 import type { Listing } from '../../shared/listing.ts'
-import { byline } from '../lib/format.ts'
+import { byline, formatAgo } from '../lib/format.ts'
 import { wantsHelp } from '../lib/listings.ts'
 import { HelpTag } from './Help.tsx'
 import { Link } from './Link.tsx'
@@ -15,9 +16,12 @@ interface Props {
   /** wide: picture beside the words, for a shelf with only one or two listings. */
   wide?: boolean
   eager?: boolean
+  /** When the repo's code last changed, shown on the shelf in the Active order. */
+  changed?: string
 }
 
-export function ListingCard({ listing, wide = false, eager = false }: Props) {
+// Memoised: typing in the search re-renders the shelf, and most cards stay the same.
+export const ListingCard = memo(function ListingCard({ listing, wide = false, eager = false, changed }: Props) {
   return (
     <li className={wide ? 'card card--wide' : 'card'}>
       <Preview listing={listing} variant="card" eager={eager} />
@@ -36,9 +40,10 @@ export function ListingCard({ listing, wide = false, eager = false }: Props) {
         </div>
         <p className="card__foot">
           <span className="card__by">{byline(listing)}</span>
+          {changed && <span className="card__changed">Code changed {formatAgo(changed)}</span>}
           <StatusBadge listing={listing} />
         </p>
       </div>
     </li>
   )
-}
+})

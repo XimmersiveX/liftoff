@@ -6,7 +6,7 @@ describe('parseRoute', () => {
     expect(parseRoute('/')).toEqual(HOME)
     expect(parseRoute('/', '?sort=new&cat=tool')).toEqual({ ...HOME, sort: 'new', category: 'tool' })
     expect(parseRoute('/', '?sort=trending')).toEqual({ ...HOME, sort: 'trending' })
-    expect(parseRoute('/', '?help=1&cat=game&tag=pixel-art')).toEqual({ ...HOME, category: 'game', help: true, tag: 'pixel-art' })
+    expect(parseRoute('/', '?help=1&cat=game&tag=pixel-art')).toEqual({ ...HOME, category: 'game', help: true, tags: ['pixel-art'] })
   })
 
   it('falls back to the defaults for filters it does not know', () => {
@@ -17,7 +17,19 @@ describe('parseRoute', () => {
   })
 
   it('reads a tag in any case, since tags are stored lowercase', () => {
-    expect(parseRoute('/', '?tag=Puzzle')).toEqual({ ...HOME, tag: 'puzzle' })
+    expect(parseRoute('/', '?tag=Puzzle')).toEqual({ ...HOME, tags: ['puzzle'] })
+  })
+
+  it('reads several tags, once each and at most five', () => {
+    expect(parseRoute('/', '?tag=puzzle&tag=multiplayer')).toEqual({ ...HOME, tags: ['puzzle', 'multiplayer'] })
+    expect(parseRoute('/', '?tag=puzzle&tag=Multiplayer&tag=puzzle&tag=<b>')).toEqual({ ...HOME, tags: ['puzzle', 'multiplayer'] })
+    expect(parseRoute('/', '?tag=a&tag=b&tag=c&tag=d&tag=e&tag=f')).toMatchObject({ tags: ['a', 'b', 'c', 'd', 'e'] })
+  })
+
+  it('reads the Active order and a search, kept as typed but not too long', () => {
+    expect(parseRoute('/', '?sort=active')).toEqual({ ...HOME, sort: 'active' })
+    expect(parseRoute('/', '?q=match+3%20game ')).toEqual({ ...HOME, q: 'match 3 game ' })
+    expect(parseRoute('/', `?q=${'x'.repeat(200)}`)).toMatchObject({ q: 'x'.repeat(80) })
   })
 
   it('reads a listing address, with or without a trailing slash', () => {
@@ -42,7 +54,9 @@ describe('routeHref', () => {
     expect(routeHref(HOME)).toBe('/')
     expect(routeHref({ ...HOME, sort: 'new' })).toBe('/?sort=new')
     expect(routeHref({ ...HOME, sort: 'trending', help: true })).toBe('/?sort=trending&help=1')
-    expect(routeHref({ ...HOME, tag: 'puzzle', category: 'game' })).toBe('/?cat=game&tag=puzzle')
+    expect(routeHref({ ...HOME, tags: ['puzzle'], category: 'game' })).toBe('/?cat=game&tag=puzzle')
+    expect(routeHref({ ...HOME, tags: ['puzzle', 'multiplayer'], q: 'match 3' })).toBe('/?tag=puzzle&tag=multiplayer&q=match+3')
+    expect(routeHref({ ...HOME, q: '   ' })).toBe('/')
     expect(routeHref({ ...HOME, category: 'toy' })).toBe('/?cat=toy')
     expect(routeHref({ name: 'listing', id: 'hearthstead' })).toBe('/app/hearthstead')
     expect(routeHref({ name: 'get-listed' })).toBe('/get-listed')
@@ -50,7 +64,7 @@ describe('routeHref', () => {
   })
 
   it('round-trips through parseRoute', () => {
-    const routes = [HOME, { ...HOME, sort: 'new', category: 'game' }, { ...HOME, sort: 'trending', help: true, tag: 'pixel-art' }, { name: 'listing', id: 'a-1' }, { name: 'get-listed' }, { name: 'about' }] as const
+    const routes = [HOME, { ...HOME, sort: 'new', category: 'game' }, { ...HOME, sort: 'trending', help: true, tags: ['pixel-art'] }, { ...HOME, sort: 'active', tags: ['a', 'b-2'], q: 'café & co=1 ' }, { name: 'listing', id: 'a-1' }, { name: 'get-listed' }, { name: 'about' }] as const
     for (const r of routes) {
       const [path, query = ''] = routeHref(r).split('?')
       expect(parseRoute(path, query && `?${query}`)).toEqual(r)

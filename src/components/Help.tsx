@@ -33,7 +33,7 @@ export function Tags({ listing }: { listing: Pick<Listing, 'tags' | 'name'> }) {
     <ul className="tags" aria-label={`Tags for ${listing.name}`}>
       {listing.tags.map((t) => (
         <li key={t}>
-          <Link className="tag" to={{ ...HOME, tag: t }}>
+          <Link className="tag" to={{ ...HOME, tags: [t] }}>
             {t}
           </Link>
         </li>

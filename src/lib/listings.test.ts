@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Listing } from '../../shared/listing.ts'
-import { byNewest, byPopular, byTrending, filterListings, helpBoard, justLanded, pickRandom, similarTo, similarity, tagCounts, wantsHelp } from './listings.ts'
+import { byActive, byNewest, byPopular, byTrending, filterListings, helpBoard, justLanded, pickRandom, similarTo, searchWords, similarity, tagCounts, wantsHelp } from './listings.ts'
 
 const NOW = Date.parse('2026-12-09T12:00:00Z')
 const DAY = 86_400_000
@@ -57,12 +57,57 @@ describe('orders', () => {
     expect(ids(byTrending([old, mid, fresh], { ...all, ...stars({ mid: [2, 2] }) }, NOW))).toEqual(['mid', 'old', 'fresh'])
   })
 
+  it('Active: the code changed most recently first; no numbers from GitHub go last, in the Popular order', () => {
+    const at = (days: number) => new Date(NOW - days * DAY).toISOString()
+    const s = { old: { stars: 0, forks: 0, pushedAt: at(1) }, mid: { stars: 0, forks: 0, pushedAt: at(30) } }
+    expect(ids(byActive([fresh, mid, old], s, NOW))).toEqual(['old', 'mid', 'fresh'])
+    expect(ids(byActive([old, mid, fresh], {}, NOW))).toEqual(ids(byPopular([old, mid, fresh], {}, NOW)))
+  })
+
   it('never changes the list it was given', () => {
     const given = [old, mid, fresh]
+    byActive(given, {}, NOW)
     byTrending(given, {}, NOW)
     byPopular(given, {}, NOW)
     byNewest(given)
     expect(ids(given)).toEqual(['old', 'mid', 'fresh'])
+  })
+})
+
+describe('search', () => {
+  const all = [
+    make('gem-duel', { name: 'Gem Duel', tagline: 'A match-3 for two phones.', tags: ['puzzle', 'multiplayer'], maker: 'ann-makes' }),
+    make('café', { name: 'Café Racer', tagline: 'Drive fast.', category: 'toy', help: { kinds: ['sound'], note: 'Engine noises wanted.' } }),
+    make('ledger', { name: 'Ledger', tagline: 'Count things.', category: 'tool', description: 'Sums columns of numbers.' }),
+  ]
+  const find = (q: string) => ids(filterListings(all, { category: 'all', help: false, tags: [], q }))
+
+  it('folds case, accents and punctuation', () => {
+    expect(searchWords('  Café-Racer, MATCH 3!')).toEqual(['cafe', 'racer', 'match', '3'])
+    expect(searchWords(' - ')).toEqual([])
+  })
+
+  it('finds a listing by its name, words, tags, kind, maker or the help it asks for', () => {
+    expect(find('gem')).toEqual(['gem-duel'])
+    expect(find('cafe')).toEqual(['café'])
+    expect(find('match-3')).toEqual(['gem-duel'])
+    expect(find('multiplayer')).toEqual(['gem-duel'])
+    expect(find('tools')).toEqual(['ledger'])
+    expect(find('ann-makes')).toEqual(['gem-duel'])
+    expect(find('columns')).toEqual(['ledger'])
+    expect(find('sound')).toEqual(['café'])
+  })
+
+  it('matches the start of a word, and needs every word', () => {
+    expect(find('puzz')).toEqual(['gem-duel'])
+    expect(find('uzzle')).toEqual([])
+    expect(find('duel puzzle')).toEqual(['gem-duel'])
+    expect(find('duel chess')).toEqual([])
+  })
+
+  it('leaves everything for an empty or blank search', () => {
+    expect(find('')).toHaveLength(3)
+    expect(find('  ,. ')).toHaveLength(3)
   })
 })
 
@@ -74,7 +119,7 @@ describe('filterListings', () => {
     make('c', { category: 'tool', tags: ['grid'], help }),
     make('d', { category: 'toy' }),
   ]
-  const none = { category: 'all', help: false, tag: null } as const
+  const none = { category: 'all', help: false, tags: [], q: '' } as const
 
   it('leaves everything when nothing is set', () => {
     expect(filterListings(all, none)).toHaveLength(4)
@@ -82,13 +127,18 @@ describe('filterListings', () => {
 
   it('filters by kind, by tag and by wanting help', () => {
     expect(ids(filterListings(all, { ...none, category: 'game' }))).toEqual(['a', 'b'])
-    expect(ids(filterListings(all, { ...none, tag: 'grid' }))).toEqual(['a', 'c'])
+    expect(ids(filterListings(all, { ...none, tags: ['grid'] }))).toEqual(['a', 'c'])
     expect(ids(filterListings(all, { ...none, help: true }))).toEqual(['a', 'c'])
   })
 
   it('combines them: every part must match', () => {
-    expect(ids(filterListings(all, { category: 'game', help: true, tag: 'puzzle' }))).toEqual(['a'])
-    expect(ids(filterListings(all, { category: 'toy', help: true, tag: null }))).toEqual([])
+    expect(ids(filterListings(all, { ...none, category: 'game', help: true, tags: ['puzzle'] }))).toEqual(['a'])
+    expect(ids(filterListings(all, { ...none, category: 'toy', help: true }))).toEqual([])
+  })
+
+  it('with several tags, leaves only the listings that have all of them', () => {
+    expect(ids(filterListings(all, { ...none, tags: ['puzzle', 'grid'] }))).toEqual(['a'])
+    expect(ids(filterListings(all, { ...none, tags: ['puzzle', 'calm'] }))).toEqual([])
   })
 
   it('does not count a help with no kinds as wanting help', () => {

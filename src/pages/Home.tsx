@@ -1,22 +1,25 @@
-// The showcase: every listing, by Popular, Trending or New, filtered by kind, by tag and by whether
-// its maker wants help. The shelf is laid out for how full it is: nothing listed, one or two listings
-// shown large, or a grid with the newest on a slip and the makers looking for help on a board.
+// The showcase: every listing, by Popular, Trending, Active or New, found by a search, filtered by
+// kind, by tags and by whether its maker wants help. The shelf is laid out for how full it is: nothing
+// listed, one or two listings shown large, or a grid with the newest on a slip and the makers looking
+// for help on a board.
 
-import { useMemo } from 'react'
-import { CATEGORIES, type Listing } from '../../shared/listing.ts'
-import { IconShuffle, IconUsers } from '../components/Icons.tsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { CATEGORIES, MAX_TAGS, type Listing } from '../../shared/listing.ts'
+import { IconSearch, IconShuffle, IconUsers } from '../components/Icons.tsx'
 import { Link } from '../components/Link.tsx'
 import { ListingCard } from '../components/ListingCard.tsx'
 import { Preview } from '../components/Preview.tsx'
 import { TornSheet } from '../components/TornSheet.tsx'
-import { byline, categoryPlural, emptyShelf, formatAgo, helpKinds } from '../lib/format.ts'
-import { byNewest, byPopular, byTrending, filterListings, helpBoard, justLanded, pickRandom, tagCounts, wantsHelp } from '../lib/listings.ts'
-import { HOME, navigate, routeHref, type Route, type Sort } from '../lib/router.ts'
+import { appWord, byline, categoryPlural, emptyShelf, formatAgo, helpKinds } from '../lib/format.ts'
+import { byActive, byNewest, byPopular, byTrending, filterListings, helpBoard, justLanded, pickRandom, searchWords, tagCounts, wantsHelp } from '../lib/listings.ts'
+import { HOME, MAX_QUERY, navigate, routeHref, type Route, type Sort } from '../lib/router.ts'
 import { useListings } from '../lib/useListings.ts'
 import { useStats } from '../lib/useStats.ts'
 
 type HomeRoute = Extract<Route, { name: 'home' }>
 
+/** The search, the orders and the filters appear once there is more than one listing to pick from. */
+const CONTROLS_FROM = 2
 /** A grid needs a few cards to look like one; below this the listings are shown large instead. */
 const GRID_FROM = 3
 /** The "just landed" slip appears once the shelf is full enough that newest isn't the whole story. */
@@ -29,21 +32,25 @@ const TAGS_SHOWN = 10
 export function Home({ route }: { route: HomeRoute }) {
   const listings = useListings()
   const { repos } = useStats()
-  const { category, help, tag } = route
+  const { category, help, tags, q } = route
 
-  const shown = useMemo(() => {
-    const left = filterListings(listings, { category, help, tag })
-    if (route.sort === 'new') return byNewest(left)
-    if (route.sort === 'trending') return byTrending(left, repos)
-    return byPopular(left, repos)
-  }, [listings, category, help, tag, route.sort, repos])
+  // Ordered once per order; a search or a filter only thins the ordered list (filter keeps the order).
+  const ordered = useMemo(() => {
+    if (route.sort === 'new') return byNewest(listings)
+    if (route.sort === 'trending') return byTrending(listings, repos)
+    if (route.sort === 'active') return byActive(listings, repos)
+    return byPopular(listings, repos)
+  }, [listings, route.sort, repos])
+  const shown = useMemo(() => filterListings(ordered, { category, help, tags, q }), [ordered, category, help, tags, q])
 
   const landed = useMemo(() => (listings.length >= SLIP_FROM ? justLanded(listings).slice(0, 3) : []), [listings])
   const asking = useMemo(() => listings.filter(wantsHelp).length, [listings])
   const board = useMemo(() => helpBoard(listings), [listings])
   const grid = listings.length >= GRID_FROM
-  const boardAt = grid && !route.help && !route.tag && board.length > 0 ? Math.min(BOARD_AFTER, shown.length) : -1
-  const filtered = route.category !== 'all' || route.help || route.tag !== null
+  const controls = listings.length >= CONTROLS_FROM
+  const searched = tags.length > 0 || searchWords(q).length > 0
+  const boardAt = grid && !route.help && !searched && board.length > 0 ? Math.min(BOARD_AFTER, shown.length) : -1
+  const filtered = route.category !== 'all' || route.help || searched
 
   const surprise = () => {
     const pick = pickRandom(listings)
@@ -83,8 +90,14 @@ export function Home({ route }: { route: HomeRoute }) {
           <h2 id="shelf-h" className="visually-hidden">
             All apps
           </h2>
-          {grid && <Toolbar at={route} asking={asking} />}
-          {grid && <TagRow at={route} listings={listings} />}
+          {controls && <Search at={route} />}
+          {controls && <Toolbar at={route} asking={asking} />}
+          {controls && <TagRow at={route} listings={shown} />}
+          {controls && searched && shown.length > 0 && (
+            <p className="shelf__count" role="status">
+              {appWord(shown.length)} of {listings.length}
+            </p>
+          )}
 
           {listings.length === 0 && (
             <div className="blank">
@@ -117,7 +130,7 @@ export function Home({ route }: { route: HomeRoute }) {
             <ul className={grid ? 'cards' : 'cards cards--wide'}>
               {shown.flatMap((l, i) => [
                 i === boardAt ? <HelpBoard key="help-board" listings={board} asking={asking} at={route} /> : null,
-                <ListingCard key={l.id} listing={l} wide={!grid} eager={i < 3} />,
+                <ListingCard key={l.id} listing={l} wide={!grid} eager={i < 3} changed={route.sort === 'active' ? repos[l.id]?.pushedAt : undefined} />,
               ])}
               {boardAt === shown.length && <HelpBoard listings={board} asking={asking} at={route} />}
               <li className="spot">
@@ -193,6 +206,7 @@ function HelpBoard({ listings, asking, at }: { listings: Listing[]; asking: numb
 const SORTS: { sort: Sort; label: string }[] = [
   { sort: 'popular', label: 'Popular' },
   { sort: 'trending', label: 'Trending' },
+  { sort: 'active', label: 'Active' },
   { sort: 'new', label: 'New' },
 ]
 
@@ -236,30 +250,114 @@ function Toolbar({ at, asking }: { at: HomeRoute; asking: number }) {
   )
 }
 
-/** The most used tags, each a filter; the one in use is pressed, and pressing it again lets go. */
-function TagRow({ at, listings }: { at: HomeRoute; listings: Listing[] }) {
-  const tags = useMemo(() => {
-    const all = tagCounts(listings)
-    const top = all.slice(0, TAGS_SHOWN)
-    // A tag followed from a listing's page is shown even when it isn't among the most used.
-    const current = at.tag && !top.some((t) => t.tag === at.tag) ? (all.find((t) => t.tag === at.tag) ?? { tag: at.tag, count: 0 }) : null
-    return current ? [current, ...top] : top
-  }, [listings, at.tag])
-  if (!tags.length) return null
+/** How long typing pauses before the search reaches the address (and the shelf). */
+const SEARCH_SETTLE_MS = 150
+
+/**
+ * The search box. What's typed shows at once; the address follows when typing pauses, replaced in
+ * place so Back leaves the search whole (and Safari's limit on address changes is never reached).
+ */
+function Search({ at }: { at: HomeRoute }) {
+  const [draft, setDraft] = useState(at.q)
+  const latest = useRef(at)
+  latest.current = at
+  const timer = useRef<number | undefined>(undefined)
+  // The address changed some other way ("Show everything", Back): show its search.
+  const sent = useRef(at.q)
+  useEffect(() => {
+    if (at.q !== sent.current) {
+      sent.current = at.q
+      setDraft(at.q)
+    }
+  }, [at.q])
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const send = (q: string) => {
+    window.clearTimeout(timer.current)
+    const href = routeHref({ ...latest.current, q })
+    // The address drops a blank search, and the route reads it back as "".
+    sent.current = q.trim() ? q : ''
+    navigate(href, { replace: true })
+  }
+
   return (
-    <div className="tagrow">
+    <form
+      className="search"
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault()
+        send(draft)
+        // Enter on a phone: put the keyboard away so the results show.
+        ;(document.activeElement as HTMLElement | null)?.blur()
+      }}
+    >
+      <label className="visually-hidden" htmlFor="search">
+        Search the apps
+      </label>
+      <IconSearch />
+      <input
+        id="search"
+        className="search__input"
+        type="search"
+        value={draft}
+        maxLength={MAX_QUERY}
+        placeholder="Search by name, tag or maker"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="search"
+        onChange={(e) => {
+          const q = e.target.value
+          setDraft(q)
+          window.clearTimeout(timer.current)
+          timer.current = window.setTimeout(() => send(q), SEARCH_SETTLE_MS)
+        }}
+      />
+    </form>
+  )
+}
+
+/**
+ * The tags on the listings shown, each with how many it would leave: the chosen ones first and
+ * pressed (pressing again lets go), then the most used, then the rest behind "All tags".
+ */
+function TagRow({ at, listings }: { at: HomeRoute; listings: Listing[] }) {
+  const [everything, setEverything] = useState(false)
+  const { chosen, rest } = useMemo(() => {
+    const counts = tagCounts(listings)
+    return {
+      // A tag followed from a listing's page is shown even when nothing left carries it.
+      chosen: at.tags.map((t) => counts.find((c) => c.tag === t) ?? { tag: t, count: 0 }),
+      rest: at.tags.length < MAX_TAGS ? counts.filter((c) => !at.tags.includes(c.tag)) : [],
+    }
+  }, [listings, at.tags])
+  if (!chosen.length && !rest.length) return null
+  const offered = everything ? rest : rest.slice(0, TAGS_SHOWN)
+  return (
+    <div className={everything ? 'tagrow tagrow--all' : 'tagrow'}>
       <span className="tagrow__label" id="tagrow-l">
         Tags
       </span>
       <ul className="tags" aria-labelledby="tagrow-l">
-        {tags.map(({ tag, count }) => (
+        {[...chosen.map((c) => ({ ...c, on: true })), ...offered.map((c) => ({ ...c, on: false }))].map(({ tag, count, on }) => (
           <li key={tag}>
-            <Link className="tag" to={{ ...at, tag: at.tag === tag ? null : tag }} aria-current={at.tag === tag ? 'true' : undefined}>
+            <Link
+              className="tag"
+              to={{ ...at, tags: on ? at.tags.filter((t) => t !== tag) : [...at.tags, tag] }}
+              aria-current={on ? 'true' : undefined}
+              aria-label={on ? `${tag}, chosen: ${appWord(count)}. Let go` : undefined}
+            >
               {tag}
               <span className="tag__n num">{count}</span>
             </Link>
           </li>
         ))}
+        {rest.length > TAGS_SHOWN && (
+          <li>
+            <button type="button" className="tag tag--more" aria-expanded={everything} onClick={() => setEverything(!everything)}>
+              {everything ? 'Fewer tags' : `All ${rest.length} tags`}
+            </button>
+          </li>
+        )}
       </ul>
     </div>
   )

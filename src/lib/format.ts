@@ -38,6 +38,9 @@ export function formatCount(n: number): string {
 /** "1 star", "1.2k stars": a repo's GitHub stars, which are liftoff's votes. */
 export const starWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'star' : 'stars'}`
 
+/** "1 app", "16 apps". */
+export const appWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'app' : 'apps'}`
+
 /** "1 fork", "128 forks". */
 export const forkWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'fork' : 'forks'}`
 
@@ -84,11 +87,13 @@ export const bylineLead = (c: Category) => `${CATEGORY_ONE[c]} by`
 export const categoryPlural = (c: Category) => CATEGORY_MANY[c]
 
 /** What the empty shelf says, for the filters that emptied it. */
-export function emptyShelf(f: { category: Category | 'all'; help: boolean; tag: string | null }): string {
+export function emptyShelf(f: { category: Category | 'all'; help: boolean; tags: readonly string[]; q: string }): string {
   const kind = f.category === 'all' ? 'apps' : f.category === 'other' ? 'other apps' : CATEGORY_MANY[f.category].toLowerCase()
-  if (f.tag && f.help) return `No ${kind} tagged “${f.tag}” are asking for help right now.`
-  if (f.tag) return `No ${kind} tagged “${f.tag}” yet.`
-  if (f.help) return `No ${kind} are asking for help right now.`
+  const tagged = f.tags.length ? ` tagged ${f.tags.map((t) => `“${t}”`).join(' and ')}` : ''
+  const q = f.q.trim()
+  if (q) return `No ${kind}${tagged} match “${q}”${f.help ? ' and are asking for help' : ''}.`
+  if (f.help) return `No ${kind}${tagged} are asking for help right now.`
+  if (tagged) return `No ${kind}${tagged} yet.`
   return f.category === 'other' ? 'Nothing else listed yet.' : `No ${kind} listed yet.`
 }
 

@@ -102,6 +102,10 @@ export function About() {
               <dd>The most stars gained in the last seven days.</dd>
             </div>
             <div>
+              <dt>Active</dt>
+              <dd>The apps whose code changed most recently, as GitHub said when the numbers were last read.</dd>
+            </div>
+            <div>
               <dt>How fresh</dt>
               <dd>The site asks GitHub for the numbers every few hours. liftoff counts nothing itself: no visits, no clicks, no cookies.</dd>
             </div>

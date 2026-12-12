@@ -4,7 +4,7 @@
 
 import { listingStatus, validateListing, type Help, type Listing } from '../../shared/listing.ts'
 import type { Stats } from '../../shared/stats.ts'
-import { hashOf } from './format.ts'
+import { categoryPlural, hashOf } from './format.ts'
 import type { CategoryFilter } from './router.ts'
 
 const files = import.meta.glob<Listing>('../../listings/*.json', { eager: true, import: 'default' })
@@ -44,6 +44,16 @@ export function byTrending(listings: Listing[], stats: Stats, now = Date.now()):
   return byPopular(listings, stats, now).sort((a, b) => week(b) - week(a))
 }
 
+/**
+ * "Active" order: the repos whose code changed most recently first, as GitHub said when the site was
+ * built. Listings GitHub didn't answer for go last, in the Popular order.
+ */
+export function byActive(listings: Listing[], stats: Stats, now = Date.now()): Listing[] {
+  const pushed = (l: Listing) => Date.parse(stats[l.id]?.pushedAt ?? '') || 0
+  // Array.sort is stable, so ties keep their Popular order.
+  return byPopular(listings, stats, now).sort((a, b) => pushed(b) - pushed(a))
+}
+
 /** Newest first. */
 export function byNewest(listings: Listing[]): Listing[] {
   return [...listings].sort((a, b) => Date.parse(b.listedAt) - Date.parse(a.listedAt) || a.name.localeCompare(b.name))
@@ -60,12 +70,46 @@ export const wantsHelp = <L extends Pick<Listing, 'help'>>(l: L): l is L & { hel
 export interface ShelfFilter {
   category: CategoryFilter
   help: boolean
-  tag: string | null
+  /** Every one of these tags. */
+  tags: readonly string[]
+  /** The search box: every word must appear somewhere in the listing. */
+  q: string
 }
+
+/** Lowercase, accents off, anything but letters and digits a space: "Café-Racer" → "cafe racer". */
+const fold = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+
+/** The words of a search, folded like the text they're looked for in. */
+export const searchWords = (q: string): string[] => fold(q).split(' ').filter(Boolean)
+
+/** Everything a search looks through: the words on the listing, its tags, its kind, its maker and repo. */
+const searchTexts = new WeakMap<Listing, string>()
+function searchText(l: Listing): string {
+  let text = searchTexts.get(l)
+  if (text === undefined) searchTexts.set(l, (text = joinedText(l)))
+  return text
+}
+const joinedText = (l: Listing) =>
+  ` ${fold([l.name, l.tagline, l.description, ...(l.tags ?? []), l.category, l.category === 'other' ? '' : categoryPlural(l.category), l.maker, l.repo, ...(l.help?.kinds ?? []), l.help?.note ?? ''].join(' '))} `
 
 /** The listings a shelf filter leaves: every part that is set must match. */
 export function filterListings(listings: Listing[], f: ShelfFilter): Listing[] {
-  return listings.filter((l) => (f.category === 'all' || l.category === f.category) && (!f.help || wantsHelp(l)) && (!f.tag || (l.tags ?? []).includes(f.tag)))
+  // A word matches the start of a word in the listing: "puzz" finds "puzzle", "zle" doesn't.
+  const starts = searchWords(f.q).map((w) => ` ${w}`)
+  return listings.filter((l) => {
+    if (f.category !== 'all' && l.category !== f.category) return false
+    if (f.help && !wantsHelp(l)) return false
+    const tags = l.tags ?? []
+    if (!f.tags.every((t) => tags.includes(t))) return false
+    if (!starts.length) return true
+    const text = searchText(l)
+    return starts.every((w) => text.includes(w))
+  })
 }
 
 /** Every tag in use with how many listings carry it: most used first, then by name. */
