@@ -18,8 +18,12 @@
   "review": "Reviewed by the maintainer: one page that plays offline, no tracking.",
   "issue": 2,
   "latestCommit": "0937f6fa0b4d4e802b448d59f5370ab8e197a95f",
-  "checkedAt": "2026-12-11T23:40:14Z",
+  "checkedAt": "2026-12-12T22:08:59Z",
   "siteUp": true,
   "license": "MIT",
-  "preview": "https://raw.githubusercontent.com/XimmersiveX/hearthstead/0937f6fa0b4d4e802b448d59f5370ab8e197a95f/images/og-image.jpg"
+  "preview": "https://raw.githubusercontent.com/XimmersiveX/hearthstead/0937f6fa0b4d4e802b448d59f5370ab8e197a95f/images/og-image.jpg",
+  "hasIssues": true,
+  "hasDiscussions": false,
+  "helpIssues": 0,
+  "firstIssues": 0
 }

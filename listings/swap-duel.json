@@ -19,9 +19,13 @@
   "review": "Reviewed by the maintainer: plays on its own with no server and no tracking; the service worker only keeps the game for offline play.",
   "issue": 3,
   "latestCommit": "4e0a64924b415b3bf2df492ea0028db9f3ffae7c",
-  "checkedAt": "2026-12-12T01:01:16Z",
+  "checkedAt": "2026-12-12T22:08:59Z",
   "siteUp": true,
   "license": "MIT",
   "contributing": "CONTRIBUTING.md",
-  "preview": "https://raw.githubusercontent.com/XimmersiveX/swap-duel/4e0a64924b415b3bf2df492ea0028db9f3ffae7c/images/og-image.jpg"
+  "preview": "https://raw.githubusercontent.com/XimmersiveX/swap-duel/4e0a64924b415b3bf2df492ea0028db9f3ffae7c/images/og-image.jpg",
+  "hasIssues": true,
+  "hasDiscussions": false,
+  "helpIssues": 0,
+  "firstIssues": 0
 }
